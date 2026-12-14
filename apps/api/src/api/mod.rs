@@ -1,0 +1,10 @@
+pub mod auth;
+pub mod catalog;
+pub mod dev_db;
+pub mod discovery;
+pub mod events;
+pub mod health;
+pub mod me;
+pub mod middleware;
+pub mod orders;
+pub mod routes;
