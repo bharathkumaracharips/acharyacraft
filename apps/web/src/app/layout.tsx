@@ -1,30 +1,42 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Space_Grotesk, Commissioner, Space_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space-grotesk",
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const commissioner = Commissioner({
+  variable: "--font-commissioner",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
+});
+
+const spaceMono = Space_Mono({
+  variable: "--font-space-mono",
+  subsets: ["latin"],
+  weight: ["400", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "ACHARYA CRAFT | Idols, Home Decor, Anime & Movie 3D Collectibles",
+  title: "Acharya Craft — Precision 3D Collectibles, Idols & AI Co-Creation",
   description:
-    "Acharya Craft — Indian 3D collectibles studio for idols, home decor, anime, and movie characters. Preview live in Resin Cast, 8K Resin Print, Sterling Silver, and Cast Iron.",
+    "acharyacraft.com — Self-branded Indian 3D collectibles store. Preview sacred idols, home decor, anime & cinema sculptures in Resin Cast, 8K Resin Print, Sterling Silver 925, and Cast Iron.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      className={`${spaceGrotesk.variable} ${commissioner.variable} ${spaceMono.variable} scroll-smooth h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-zinc-950 text-zinc-100">
+      <body className="min-h-full flex flex-col bg-light-surface text-light-on-surface font-body selection:bg-light-surface-variant selection:text-light-on-surface">
         {children}
       </body>
     </html>

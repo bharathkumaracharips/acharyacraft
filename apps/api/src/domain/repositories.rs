@@ -2,7 +2,7 @@ use async_trait::async_trait;
 
 use crate::domain::models::{
     CatalogSnapshot, CreateOrderInput, CustomerAddress, CustomerProfile, CustomerSettings,
-    NewAddressInput, OrderRecord, WatchlistItem,
+    NewAddressInput, OrderRecord, UpdateOrderStatusInput, WatchlistItem,
 };
 use crate::error::AppResult;
 
@@ -42,4 +42,19 @@ pub trait OrderRepository: Send + Sync {
         input: &CreateOrderInput,
     ) -> AppResult<OrderRecord>;
     async fn list_orders(&self, customer_id: &str) -> AppResult<Vec<OrderRecord>>;
+    async fn get_order_by_number(
+        &self,
+        customer_id: &str,
+        order_number: &str,
+    ) -> AppResult<OrderRecord>;
+    async fn track_order_public(
+        &self,
+        order_number: &str,
+        phone_last4_or_full: &str,
+    ) -> AppResult<OrderRecord>;
+    async fn update_order_status(
+        &self,
+        order_number: &str,
+        input: &UpdateOrderStatusInput,
+    ) -> AppResult<OrderRecord>;
 }

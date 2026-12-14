@@ -1,10 +1,13 @@
 export type MaterialId =
   | "resin-cast"
   | "resin-print"
+  | "chola-bronze"
+  | "cast-iron"
   | "sterling-silver"
-  | "cast-iron";
+  | "gold-18k"
+  | "gold-22k";
 
-export type ScaleOptionId = "standard" | "collector";
+export type ScaleOptionId = "mini" | "standard" | "collector" | "museum";
 
 export type CategoryId =
   | "Idols & Sacred"
@@ -21,6 +24,7 @@ export type CollectionId =
 
 export type ModelGeometryType =
   | "ganesha-idol"
+  | "krishna-idol"
   | "shiva-bust"
   | "lotus-decor"
   | "anime-ronin"
@@ -135,6 +139,12 @@ export type OrderStatus =
   | "shipped"
   | "delivered";
 
+export interface OrderStatusEvent {
+  status: string;
+  note?: string | null;
+  createdAt: string;
+}
+
 export interface OrderRecord {
   orderNumber: string;
   createdAt: string;
@@ -143,6 +153,10 @@ export interface OrderRecord {
   paymentMethod: PaymentMethodId;
   totalInr: number;
   status: OrderStatus;
+  courierName?: string | null;
+  trackingAwb?: string | null;
+  estimatedDeliveryDate?: string | null;
+  history?: OrderStatusEvent[];
 }
 
 export interface ProfileSettings {
@@ -191,8 +205,11 @@ export interface BackendOrderRecord {
   shippingInr: number;
   totalInr: number;
   shippingCity: string;
+  courierName?: string | null;
+  trackingAwb?: string | null;
+  estimatedDeliveryDate?: string | null;
   createdAt: string;
   items: BackendOrderLine[];
-  history: { status: string; note?: string | null; createdAt: string }[];
+  history: OrderStatusEvent[];
 }
 

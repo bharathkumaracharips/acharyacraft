@@ -1,26 +1,296 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-headline: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-title: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-commissioner), ui-sans-serif, system-ui, sans-serif;
+  --font-label: var(--font-commissioner), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-space-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-commissioner), ui-sans-serif, system-ui, sans-serif;
+
+  --color-accent: #B45309;
+  --color-success: #15803D;
+  --color-on-success: #FFFFFF;
+
+  --color-light-primary: #781F00;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #9A3412;
+  --color-light-on-primary-container: #FFBDA9;
+  --color-light-secondary: #9B4500;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #FD8A42;
+  --color-light-on-secondary-container: #682C00;
+  --color-light-tertiary: #004172;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #005999;
+  --color-light-on-tertiary-container: #ABCFFF;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+  --color-light-background: #FCF9F4;
+  --color-light-on-background: #1C1C19;
+  --color-light-surface: #FCF9F4;
+  --color-light-surface-dim: #DCDAD5;
+  --color-light-surface-bright: #FCF9F4;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F6F3EE;
+  --color-light-surface-container: #F0EDE9;
+  --color-light-surface-container-high: #EBE8E3;
+  --color-light-surface-container-highest: #E5E2DD;
+  --color-light-on-surface: #1C1C19;
+  --color-light-surface-variant: #FCDCD3;
+  --color-light-on-surface-variant: #57423C;
+  --color-light-outline: #8B716A;
+  --color-light-outline-variant: #DEC0B7;
+  --color-light-inverse-surface: #31302D;
+  --color-light-inverse-on-surface: #F3F0EB;
+  --color-light-inverse-primary: #FFB59F;
+
+  --color-dark-primary: #FFB59F;
+  --color-dark-on-primary: #5F1600;
+  --color-dark-primary-container: #9A3412;
+  --color-dark-on-primary-container: #FFBDA9;
+  --color-dark-secondary: #FFB68E;
+  --color-dark-on-secondary: #532200;
+  --color-dark-secondary-container: #AB4C00;
+  --color-dark-on-secondary-container: #FFE2D5;
+  --color-dark-tertiary: #A0CAFF;
+  --color-dark-on-tertiary: #003259;
+  --color-dark-tertiary-container: #005999;
+  --color-dark-on-tertiary-container: #ABCFFF;
+  --color-dark-error: #FFB4AB;
+  --color-dark-on-error: #690005;
+  --color-dark-error-container: #93000A;
+  --color-dark-on-error-container: #FFDAD6;
+  --color-dark-background: #131411;
+  --color-dark-on-background: #E5E2DD;
+  --color-dark-surface: #131411;
+  --color-dark-surface-dim: #131411;
+  --color-dark-surface-bright: #393936;
+  --color-dark-surface-container-lowest: #0E0E0C;
+  --color-dark-surface-container-low: #1C1C19;
+  --color-dark-surface-container: #20201D;
+  --color-dark-surface-container-high: #2A2A27;
+  --color-dark-surface-container-highest: #353532;
+  --color-dark-on-surface: #E5E2DD;
+  --color-dark-surface-variant: #57423C;
+  --color-dark-on-surface-variant: #DEC0B7;
+  --color-dark-outline: #A68B83;
+  --color-dark-outline-variant: #57423C;
+  --color-dark-inverse-surface: #E5E2DD;
+  --color-dark-inverse-on-surface: #31302D;
+  --color-dark-inverse-primary: #A53C19;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section-sm: 48px;
+  --spacing-section-lg: 96px;
+  --spacing-page-margin: 24px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@keyframes floatSculpture {
+  0%, 100% {
+    transform: translateY(0px) rotateY(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotateY(3deg);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@keyframes orbitSlow {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sheenSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes fadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+}
+
+.animate-hero-in {
+  animation: fadeSlideUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-hero-delay-1 {
+  animation: fadeSlideUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.animate-hero-delay-2 {
+  animation: fadeSlideUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.animate-float-sculpture {
+  animation: floatSculpture 6s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+.animate-orbit-slow {
+  animation: orbitSlow 28s linear infinite;
+}
+
+.animate-sheen-active {
+  animation: sheenSweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-pulse-ring {
+  animation: pulseRing 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.pbr-resin-cast {
+  filter: contrast(1.02) saturate(1.06) brightness(1);
+}
+
+.pbr-8k-resin-print {
+  filter: grayscale(0.65) contrast(1.18) brightness(1.05);
+}
+
+.pbr-sterling-silver-925 {
+  filter: grayscale(0.92) contrast(1.28) brightness(1.18);
+}
+
+.pbr-cast-iron {
+  filter: grayscale(0.85) contrast(1.38) brightness(0.76);
+}
+
+.studio-perspective {
+  perspective: 1100px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-in,
+  .animate-hero-delay-1,
+  .animate-hero-delay-2,
+  .animate-float-sculpture,
+  .animate-orbit-slow,
+  .animate-sheen-active,
+  .animate-pulse-ring,
+  .animate-mandala-cw,
+  .animate-mandala-ccw,
+  .animate-card-reveal,
+  .animate-step-reveal,
+  .animate-crest {
+    animation: none !important;
+  }
+}
+
+@keyframes mandalaCW {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mandalaCCW {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes cardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+}
+
+@keyframes stepReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+}
+
+@keyframes crestPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+
+.animate-mandala-cw {
+  animation: mandalaCW 64s linear infinite;
+}
+
+.animate-mandala-ccw {
+  animation: mandalaCCW 48s linear infinite;
+}
+
+.animate-card-reveal {
+  animation: cardReveal 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-step-reveal {
+  animation: stepReveal 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-crest {
+  animation: crestPulse 4.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.map-grid {
+  background-image:
+    linear-gradient(to right, rgba(139, 113, 106, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 113, 106, 0.12) 1px, transparent 1px);
+  background-size: 36px 36px;
 }

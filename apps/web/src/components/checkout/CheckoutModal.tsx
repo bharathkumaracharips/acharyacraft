@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { formatInr } from "@/lib/catalog";
-import { addMyAddress, createOrder } from "@/lib/api-client";
+import { addMyAddress, createOrder, validatePromoCode } from "@/lib/api-client";
 import type {
   AuthUser,
   CartItem,
@@ -87,9 +87,18 @@ export function CheckoutModal({
   const [addrLabel, setAddrLabel] = useState<"Home" | "Work" | "Other">("Home");
   const [addressError, setAddressError] = useState("");
 
-  // Payment state
+  // Payment, Promo & B2B state
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>("upi");
   const [upiId, setUpiId] = useState("");
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    title: string;
+    discountInr: number;
+  } | null>(null);
+  const [promoError, setPromoError] = useState("");
+  const [b2bGstin, setB2bGstin] = useState("");
+  const [b2bCompanyName, setB2bCompanyName] = useState("");
   const [orderNumber, setOrderNumber] = useState("");
   const [orderError, setOrderError] = useState("");
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
@@ -100,8 +109,10 @@ export function CheckoutModal({
     (sum, item) => sum + item.unitPriceInr * item.quantity,
     0,
   );
-  const shippingFee = subtotal >= 1999 ? 0 : 99;
-  const grandTotal = subtotal + shippingFee;
+  const discountInr = appliedPromo?.discountInr ?? 0;
+  const netSubtotal = Math.max(0, subtotal - discountInr);
+  const shippingFee = netSubtotal >= 1999 ? 0 : 99;
+  const grandTotal = netSubtotal + shippingFee;
 
   const activeAddress =
     savedAddresses.find((a) => a.id === selectedAddressId) ?? savedAddresses[0];
@@ -215,6 +226,24 @@ export function CheckoutModal({
     }
   };
 
+  const handleApplyPromo = async () => {
+    if (!promoInput.trim()) return;
+    setPromoError("");
+    try {
+      const res = await validatePromoCode(promoInput.trim(), subtotal);
+      setAppliedPromo({
+        code: res.code,
+        title: res.title,
+        discountInr: res.discountInr,
+      });
+    } catch (err) {
+      setAppliedPromo(null);
+      setPromoError(
+        err instanceof Error ? err.message : "Invalid promo or gift card code.",
+      );
+    }
+  };
+
   const handlePlaceOrder = async () => {
     if (!activeAddress) return;
     setOrderError("");
@@ -224,6 +253,9 @@ export function CheckoutModal({
         addressId: activeAddress.id,
         paymentMethod,
         upiId: upiId.trim() || undefined,
+        promoCode: appliedPromo?.code,
+        b2bGstin: b2bGstin.trim() || undefined,
+        b2bCompanyName: b2bCompanyName.trim() || undefined,
         items: items.map((item) => ({
           productId: item.product.id,
           materialId: item.material.id,
@@ -746,11 +778,70 @@ export function CheckoutModal({
                 ))}
               </div>
 
+              {/* Promo / Gift Card & Optional B2B GSTIN */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 text-xs">
+                  <span className="font-semibold text-zinc-300">
+                    Promo Code or Gift Card
+                  </span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={promoInput}
+                      onChange={(e) => setPromoInput(e.target.value)}
+                      placeholder="WELCOME10 or AC-GIFT-500"
+                      className="h-9 flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 font-mono text-xs uppercase text-zinc-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyPromo}
+                      className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 font-semibold text-zinc-100 hover:bg-zinc-700"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                  {appliedPromo && (
+                    <p className="text-[11px] text-emerald-400">
+                      {appliedPromo.code}: -{formatInr(appliedPromo.discountInr)}
+                    </p>
+                  )}
+                  {promoError && (
+                    <p className="text-[11px] text-rose-400">{promoError}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 text-xs">
+                  <span className="font-semibold text-zinc-300">
+                    B2B / GST Invoice (Optional)
+                  </span>
+                  <input
+                    type="text"
+                    value={b2bCompanyName}
+                    onChange={(e) => setB2bCompanyName(e.target.value)}
+                    placeholder="Company Name"
+                    className="h-9 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 text-xs text-zinc-100"
+                  />
+                  <input
+                    type="text"
+                    value={b2bGstin}
+                    onChange={(e) => setB2bGstin(e.target.value)}
+                    placeholder="15-digit GSTIN"
+                    className="h-9 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 font-mono text-xs uppercase text-zinc-100"
+                  />
+                </div>
+              </div>
+
               <div className="space-y-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-xs">
                 <div className="flex justify-between text-zinc-400">
                   <span>Items Subtotal</span>
                   <span className="font-mono">{formatInr(subtotal)}</span>
                 </div>
+                {discountInr > 0 && (
+                  <div className="flex justify-between text-emerald-400">
+                    <span>Promo / Gift Card ({appliedPromo?.code})</span>
+                    <span className="font-mono">-{formatInr(discountInr)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-zinc-400">
                   <span>Insured Pan-India Delivery</span>
                   <span className="font-mono text-emerald-400">

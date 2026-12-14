@@ -1,6 +1,6 @@
 use redis::AsyncCommands;
 use redis::aio::ConnectionManager;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::{Row, SqlitePool};
 use std::collections::HashMap;
@@ -76,6 +76,54 @@ pub struct ProductDetailResponse {
     pub disclosures: PdpDisclosures,
     #[serde(rename = "similarProducts")]
     pub similar_products: Vec<RankedProduct>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ServiceabilityResponse {
+    pub pincode: String,
+    pub serviceable: bool,
+    pub city: Option<String>,
+    pub state: Option<String>,
+    #[serde(rename = "codEligible")]
+    pub cod_eligible: bool,
+    #[serde(rename = "estimatedDays")]
+    pub estimated_days: Option<i64>,
+    #[serde(rename = "leadTimeLabel")]
+    pub lead_time_label: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ProductReview {
+    pub id: String,
+    #[serde(rename = "authorName")]
+    pub author_name: String,
+    pub rating: i64,
+    #[serde(rename = "materialId")]
+    pub material_id: String,
+    pub title: String,
+    pub comment: String,
+    #[serde(rename = "isVerifiedBuyer")]
+    pub is_verified_buyer: bool,
+    #[serde(rename = "createdAt")]
+    pub created_at: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ProductReviewsResponse {
+    #[serde(rename = "averageRating")]
+    pub average_rating: f64,
+    #[serde(rename = "totalReviews")]
+    pub total_reviews: i64,
+    pub reviews: Vec<ProductReview>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateReviewInput {
+    pub rating: i64,
+    #[serde(rename = "materialId")]
+    pub material_id: String,
+    pub title: String,
+    pub comment: String,
 }
 
 /// Curated Hinglish, phonetic & synonym expansion for Indian collectible queries.
@@ -665,6 +713,188 @@ impl DiscoveryService {
                 stock_count: target.stock_count,
             },
             similar_products,
+        })
+    }
+
+    pub async fn check_serviceability(
+        &self,
+        pincode: &str,
+        material_id: Option<&str>,
+    ) -> AppResult<ServiceabilityResponse> {
+        let cleaned: String = pincode.chars().filter(|c| c.is_ascii_digit()).collect();
+        if cleaned.len() != 6 {
+            return Err(AppError::BadRequest(
+                "Enter a valid 6-digit Indian pincode".to_string(),
+            ));
+        }
+
+        let row = sqlx::query(
+            "SELECT city, state, cod_eligible, estimated_days
+             FROM serviceable_pincodes
+             WHERE pincode = ?",
+        )
+        .bind(&cleaned)
+        .fetch_optional(&self.db)
+        .await
+        .map_err(|e| AppError::Internal(format!("pincode lookup error: {e}")))?;
+
+        let mat_id = material_id.unwrap_or("resin-cast");
+        let lead_time_label: Option<String> =
+            sqlx::query_scalar("SELECT lead_time_label FROM materials WHERE id = ?")
+                .bind(mat_id)
+                .fetch_optional(&self.db)
+                .await
+                .map_err(|e| AppError::Internal(format!("material lookup error: {e}")))?;
+
+        let cod_allowed_for_material = mat_id != "sterling-silver";
+
+        match row {
+            Some(r) => Ok(ServiceabilityResponse {
+                pincode: cleaned,
+                serviceable: true,
+                city: Some(r.get("city")),
+                state: Some(r.get("state")),
+                cod_eligible: r.get::<i64, _>("cod_eligible") == 1 && cod_allowed_for_material,
+                estimated_days: Some(r.get("estimated_days")),
+                lead_time_label,
+            }),
+            None => Ok(ServiceabilityResponse {
+                pincode: cleaned,
+                serviceable: true,
+                city: Some("Pan-India Standard Zone".to_string()),
+                state: None,
+                cod_eligible: cod_allowed_for_material,
+                estimated_days: Some(6),
+                lead_time_label,
+            }),
+        }
+    }
+
+    pub async fn list_reviews(&self, slug: &str) -> AppResult<ProductReviewsResponse> {
+        let prod =
+            sqlx::query("SELECT id, rating, review_count FROM products WHERE slug = ? OR id = ?")
+                .bind(slug)
+                .bind(slug)
+                .fetch_optional(&self.db)
+                .await
+                .map_err(|e| AppError::Internal(format!("product lookup error: {e}")))?
+                .ok_or_else(|| AppError::NotFound(format!("product '{slug}' not found")))?;
+
+        let product_id: String = prod.get("id");
+        let rows = sqlx::query(
+            "SELECT id, author_name, rating, material_id, title, comment, is_verified_buyer, created_at
+             FROM product_reviews
+             WHERE product_id = ?
+             ORDER BY created_at DESC",
+        )
+        .bind(&product_id)
+        .fetch_all(&self.db)
+        .await
+        .map_err(|e| AppError::Internal(format!("reviews query error: {e}")))?;
+
+        let reviews: Vec<ProductReview> = rows
+            .into_iter()
+            .map(|r| ProductReview {
+                id: r.get("id"),
+                author_name: r.get("author_name"),
+                rating: r.get("rating"),
+                material_id: r.get("material_id"),
+                title: r.get("title"),
+                comment: r.get("comment"),
+                is_verified_buyer: r.get::<i64, _>("is_verified_buyer") == 1,
+                created_at: r.get("created_at"),
+            })
+            .collect();
+
+        Ok(ProductReviewsResponse {
+            average_rating: prod.get("rating"),
+            total_reviews: prod.get("review_count"),
+            reviews,
+        })
+    }
+
+    pub async fn create_review(
+        &self,
+        slug: &str,
+        customer_id: &str,
+        input: &CreateReviewInput,
+    ) -> AppResult<ProductReview> {
+        if !(1..=5).contains(&input.rating) {
+            return Err(AppError::BadRequest(
+                "rating must be between 1 and 5".to_string(),
+            ));
+        }
+        if input.title.trim().is_empty() || input.comment.trim().is_empty() {
+            return Err(AppError::BadRequest(
+                "review title and comment are required".to_string(),
+            ));
+        }
+
+        let product_id: String =
+            sqlx::query_scalar("SELECT id FROM products WHERE slug = ? OR id = ?")
+                .bind(slug)
+                .bind(slug)
+                .fetch_optional(&self.db)
+                .await
+                .map_err(|e| AppError::Internal(format!("product lookup error: {e}")))?
+                .ok_or_else(|| AppError::NotFound(format!("product '{slug}' not found")))?;
+
+        let author_name: String =
+            sqlx::query_scalar("SELECT full_name FROM customers WHERE id = ?")
+                .bind(customer_id)
+                .fetch_optional(&self.db)
+                .await
+                .map_err(|e| AppError::Internal(format!("customer lookup error: {e}")))?
+                .unwrap_or_else(|| "Verified Collector".to_string());
+
+        let has_purchased: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*)
+             FROM order_items oi
+             JOIN orders o ON o.id = oi.order_id
+             WHERE o.customer_id = ? AND oi.product_id = ?",
+        )
+        .bind(customer_id)
+        .bind(&product_id)
+        .fetch_one(&self.db)
+        .await
+        .unwrap_or(0);
+
+        let review_id = Uuid::new_v4().to_string();
+        let is_verified = if has_purchased > 0 { 1_i64 } else { 0_i64 };
+
+        sqlx::query(
+            "INSERT INTO product_reviews (id, product_id, customer_id, author_name, rating, material_id, title, comment, is_verified_buyer)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&review_id)
+        .bind(&product_id)
+        .bind(customer_id)
+        .bind(&author_name)
+        .bind(input.rating)
+        .bind(&input.material_id)
+        .bind(input.title.trim())
+        .bind(input.comment.trim())
+        .bind(is_verified)
+        .execute(&self.db)
+        .await
+        .map_err(|e| AppError::BadRequest(format!("failed to save review: {e}")))?;
+
+        let created_at: String =
+            sqlx::query_scalar("SELECT created_at FROM product_reviews WHERE id = ?")
+                .bind(&review_id)
+                .fetch_one(&self.db)
+                .await
+                .map_err(|e| AppError::Internal(format!("review fetch error: {e}")))?;
+
+        Ok(ProductReview {
+            id: review_id,
+            author_name,
+            rating: input.rating,
+            material_id: input.material_id.clone(),
+            title: input.title.trim().to_string(),
+            comment: input.comment.trim().to_string(),
+            is_verified_buyer: is_verified == 1,
+            created_at,
         })
     }
 }

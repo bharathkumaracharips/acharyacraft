@@ -123,10 +123,21 @@ export function fetchMyOrders(): Promise<BackendOrderRecord[]> {
   return apiFetch<BackendOrderRecord[]>("/api/orders", undefined, true);
 }
 
+export function trackOrderPublic(
+  orderNumber: string,
+  phone: string,
+): Promise<BackendOrderRecord> {
+  const qs = new URLSearchParams({ orderNumber, phone }).toString();
+  return apiFetch<BackendOrderRecord>(`/api/orders/track?${qs}`);
+}
+
 export function createOrder(input: {
   addressId: string;
   paymentMethod: PaymentMethodId;
   upiId?: string;
+  promoCode?: string;
+  b2bGstin?: string;
+  b2bCompanyName?: string;
   items: {
     productId: string;
     materialId: MaterialId;
@@ -142,4 +153,20 @@ export function createOrder(input: {
     },
     true,
   );
+}
+
+export function validatePromoCode(
+  code: string,
+  subtotalInr: number,
+): Promise<{
+  valid: boolean;
+  kind: string;
+  code: string;
+  title: string;
+  discountInr: number;
+}> {
+  return apiFetch("/api/promotions/validate", {
+    method: "POST",
+    body: JSON.stringify({ code, subtotalInr }),
+  });
 }

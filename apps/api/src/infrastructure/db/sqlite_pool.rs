@@ -28,7 +28,11 @@ pub async fn init_sqlite_pool(database_url: &str) -> Result<SqlitePool, String> 
         .await
         .map_err(|e| format!("failed to connect to SQLite: {e}"))?;
 
-    sqlx::migrate!("./migrations")
+    let migrations_dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations"));
+    let migrator = sqlx::migrate::Migrator::new(migrations_dir)
+        .await
+        .map_err(|e| format!("failed to load SQLite migrations: {e}"))?;
+    migrator
         .run(&pool)
         .await
         .map_err(|e| format!("failed to run SQLite migrations: {e}"))?;

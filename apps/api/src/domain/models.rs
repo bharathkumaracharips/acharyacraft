@@ -113,6 +113,40 @@ pub struct CatalogSnapshot {
     pub products: Vec<Product>,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct ConfigureProductQuery {
+    pub material: Option<String>,
+    pub scale: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StudioTransform {
+    #[serde(rename = "visualScale")]
+    pub visual_scale: f64,
+    #[serde(rename = "plinthAnchorY")]
+    pub plinth_anchor_y: f64,
+    #[serde(rename = "photoScaleMultiplier")]
+    pub photo_scale_multiplier: f64,
+    #[serde(rename = "cameraPosition")]
+    pub camera_position: [f64; 3],
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ConfiguredProductResponse {
+    #[serde(rename = "productSlug")]
+    pub product_slug: String,
+    pub material: Material,
+    pub scale: ScaleOption,
+    #[serde(rename = "unitPriceInr")]
+    pub unit_price_inr: i64,
+    #[serde(rename = "estimatedWeightGrams")]
+    pub estimated_weight_grams: i64,
+    #[serde(rename = "scaledDimensionsMm")]
+    pub scaled_dimensions_mm: DimensionsMm,
+    #[serde(rename = "studioTransform")]
+    pub studio_transform: StudioTransform,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CustomerSettings {
     #[serde(rename = "preferredMaterialId")]
@@ -190,6 +224,12 @@ pub struct CreateOrderInput {
     pub payment_method: String,
     #[serde(rename = "upiId")]
     pub upi_id: Option<String>,
+    #[serde(rename = "promoCode")]
+    pub promo_code: Option<String>,
+    #[serde(rename = "b2bGstin")]
+    pub b2b_gstin: Option<String>,
+    #[serde(rename = "b2bCompanyName")]
+    pub b2b_company_name: Option<String>,
     pub items: Vec<OrderItemInput>,
 }
 
@@ -226,14 +266,38 @@ pub struct OrderRecord {
     pub status: String,
     #[serde(rename = "subtotalInr")]
     pub subtotal_inr: i64,
+    #[serde(rename = "discountInr")]
+    pub discount_inr: i64,
+    #[serde(rename = "promoCode")]
+    pub promo_code: Option<String>,
     #[serde(rename = "shippingInr")]
     pub shipping_inr: i64,
     #[serde(rename = "totalInr")]
     pub total_inr: i64,
     #[serde(rename = "shippingCity")]
     pub shipping_city: String,
+    #[serde(rename = "b2bGstin")]
+    pub b2b_gstin: Option<String>,
+    #[serde(rename = "courierName")]
+    pub courier_name: Option<String>,
+    #[serde(rename = "trackingAwb")]
+    pub tracking_awb: Option<String>,
+    #[serde(rename = "estimatedDeliveryDate")]
+    pub estimated_delivery_date: Option<String>,
     #[serde(rename = "createdAt")]
     pub created_at: String,
     pub items: Vec<OrderLineSummary>,
     pub history: Vec<OrderStatusEvent>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateOrderStatusInput {
+    pub status: String,
+    pub note: Option<String>,
+    #[serde(rename = "courierName")]
+    pub courier_name: Option<String>,
+    #[serde(rename = "trackingAwb")]
+    pub tracking_awb: Option<String>,
+    #[serde(rename = "estimatedDeliveryDate")]
+    pub estimated_delivery_date: Option<String>,
 }

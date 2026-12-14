@@ -1,10 +1,11 @@
 use axum::Router;
 use axum::http::{HeaderValue, Method};
 use axum::routing::{delete, get, patch, post};
+use tower_http::compression::CompressionLayer;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 
-use crate::api::{auth, catalog, dev_db, discovery, events, health, me, orders};
+use crate::api::{admin, auth, catalog, dev_db, discovery, events, health, me, orders};
 use crate::application::AppState;
 
 /// Builds the Axum router with CORS and tracing middleware.
@@ -57,6 +58,22 @@ pub fn build_router(state: AppState) -> Router {
             get(discovery::product_detail_handler),
         )
         .route(
+            "/api/products/{slug}/cad",
+            get(catalog::get_product_cad_handler),
+        )
+        .route(
+            "/api/products/{slug}/configure",
+            get(catalog::configure_product_handler),
+        )
+        .route(
+            "/api/products/{slug}/reviews",
+            get(discovery::list_reviews_handler).post(discovery::create_review_handler),
+        )
+        .route(
+            "/api/shipping/serviceability",
+            get(discovery::serviceability_handler),
+        )
+        .route(
             "/api/consent",
             get(events::get_consent_handler).put(events::put_consent_handler),
         )
@@ -76,11 +93,34 @@ pub fn build_router(state: AppState) -> Router {
             "/api/orders",
             get(orders::list_orders_handler).post(orders::create_order_handler),
         )
+        .route("/api/orders/track", get(orders::track_order_public_handler))
+        .route("/api/orders/{order_number}", get(orders::get_order_handler))
+        .route(
+            "/api/dev/orders/{order_number}/status",
+            patch(orders::dev_update_order_status_handler),
+        )
+        .route(
+            "/api/promotions/validate",
+            post(admin::validate_promo_handler),
+        )
+        .route(
+            "/api/dev/admin/overview",
+            get(admin::admin_overview_handler),
+        )
+        .route(
+            "/api/dev/promotions",
+            post(admin::admin_create_promotion_handler),
+        )
+        .route(
+            "/api/dev/gift-cards",
+            post(admin::admin_create_gift_card_handler),
+        )
         .route("/api/dev/db/tables", get(dev_db::list_tables_handler))
         .route(
             "/api/dev/db/tables/{name}",
             get(dev_db::get_table_rows_handler),
         )
+        .layer(CompressionLayer::new())
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state)

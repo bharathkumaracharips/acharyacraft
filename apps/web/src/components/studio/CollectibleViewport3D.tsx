@@ -6,15 +6,29 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
+import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { Box, Pause, Play, RotateCcw } from "lucide-react";
 import type { MaterialSpec, ModelGeometryType } from "@/types/store";
+
+export interface StudioTransform {
+  visualScale: number;
+  plinthAnchorY: number;
+  photoScaleMultiplier?: number;
+  cameraPosition?: [number, number, number];
+}
 
 interface CollectibleViewport3DProps {
   modelType: ModelGeometryType;
   modelAssetUrl?: string | null;
   productName: string;
   material: MaterialSpec;
+  studioTransform?: StudioTransform;
 }
+
+const DEFAULT_STUDIO_TRANSFORM: StudioTransform = {
+  visualScale: 1,
+  plinthAnchorY: 0,
+};
 
 function buildCollectibleGroup(
   modelType: ModelGeometryType,
@@ -285,6 +299,7 @@ export function CollectibleViewport3D({
   modelAssetUrl,
   productName,
   material,
+  studioTransform = DEFAULT_STUDIO_TRANSFORM,
 }: CollectibleViewport3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const materialRef = useRef<THREE.MeshPhysicalMaterial | null>(null);
@@ -292,6 +307,7 @@ export function CollectibleViewport3D({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const modelGroupRef = useRef<THREE.Group | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
+  const transformRef = useRef<StudioTransform>(studioTransform);
 
   const [autoRotate, setAutoRotate] = useState(true);
   const [wireframe, setWireframe] = useState(false);
@@ -314,9 +330,9 @@ export function CollectibleViewport3D({
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
-      powerPreference: "high-performance",
+      powerPreference: "default",
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -325,17 +341,16 @@ export function CollectibleViewport3D({
     container.appendChild(renderer.domElement);
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTexture = pmremGenerator.fromScene(
-      new RoomEnvironment(),
-      0.04,
-    ).texture;
+    const roomEnv = new RoomEnvironment();
+    const envTexture = pmremGenerator.fromScene(roomEnv, 0.04).texture;
+    roomEnv.dispose();
     scene.environment = envTexture;
 
     // Studio three-point lighting
     const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.2);
     keyLight.position.set(4, 6, 4);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(512, 512);
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
@@ -381,6 +396,7 @@ export function CollectibleViewport3D({
     let animId = 0;
     const animate = () => {
       animId = requestAnimationFrame(animate);
+      if (document.hidden) return;
       controls.update();
       renderer.render(scene, camera);
     };
@@ -401,6 +417,17 @@ export function CollectibleViewport3D({
     return () => {
       cancelAnimationFrame(animId);
       resizeObserver.disconnect();
+      if (modelGroupRef.current) {
+        modelGroupRef.current.traverse((child) => {
+          if (child instanceof THREE.Mesh) {
+            child.geometry.dispose();
+          }
+        });
+        modelGroupRef.current = null;
+      }
+      shadowPlane.geometry.dispose();
+      (shadowPlane.material as THREE.Material).dispose();
+      keyLight.shadow.map?.dispose();
       controls.dispose();
       envTexture.dispose();
       pmremGenerator.dispose();
@@ -430,61 +457,121 @@ export function CollectibleViewport3D({
           }
         });
       }
+      const { visualScale, plinthAnchorY } = transformRef.current;
+      nextGroup.scale.setScalar(visualScale);
+      nextGroup.position.y = plinthAnchorY;
       modelGroupRef.current = nextGroup;
       scene.add(nextGroup);
     };
 
     if (modelAssetUrl) {
-      const dracoLoader = new DRACOLoader();
-      dracoLoader.setDecoderPath("https://www.gstatic.com/draco/v1/decoders/");
-      const gltfLoader = new GLTFLoader();
-      gltfLoader.setDRACOLoader(dracoLoader);
+      const isStl =
+        modelAssetUrl.toLowerCase().endsWith(".stl") ||
+        modelAssetUrl.toLowerCase().endsWith("/cad");
 
-      gltfLoader.load(
-        modelAssetUrl,
-        (gltf) => {
-          if (cancelled) return;
-          const loaded = gltf.scene;
-          const box = new THREE.Box3().setFromObject(loaded);
-          const size = box.getSize(new THREE.Vector3());
-          const maxDim = Math.max(size.x, size.y, size.z) || 1;
-          const scale = 1.9 / maxDim;
-          loaded.scale.setScalar(scale);
-
-          const centeredBox = new THREE.Box3().setFromObject(loaded);
-          const center = centeredBox.getCenter(new THREE.Vector3());
-          loaded.position.sub(center);
-          loaded.position.y += 0.05;
-
-          loaded.traverse((child) => {
-            if (child instanceof THREE.Mesh) {
-              child.material = pbrMat;
-              child.castShadow = true;
-              child.receiveShadow = true;
+      if (isStl) {
+        const stlLoader = new STLLoader();
+        stlLoader.load(
+          modelAssetUrl,
+          (geometry) => {
+            if (cancelled) {
+              geometry.dispose();
+              return;
             }
-          });
+            geometry.computeVertexNormals();
+            geometry.computeBoundingBox();
+            const box = geometry.boundingBox ?? new THREE.Box3();
+            const size = box.getSize(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z) || 1;
+            const scale = 1.9 / maxDim;
 
-          const wrapper = new THREE.Group();
-          const plinth = new THREE.Mesh(
-            new THREE.CylinderGeometry(1.12, 1.24, 0.2, 48),
-            pbrMat,
-          );
-          plinth.position.set(0, -1.22, 0);
-          plinth.castShadow = true;
-          plinth.receiveShadow = true;
-          wrapper.add(plinth);
-          wrapper.add(loaded);
+            const mesh = new THREE.Mesh(geometry, pbrMat);
+            mesh.scale.setScalar(scale);
+            // Many CAD STLs are Z-up; stand upright if Z is tallest
+            if (size.z > size.y * 1.15) {
+              mesh.rotation.x = -Math.PI / 2;
+            }
+            mesh.updateMatrixWorld(true);
 
-          replaceModelGroup(wrapper);
-          dracoLoader.dispose();
-        },
-        undefined,
-        () => {
-          if (cancelled) return;
-          dracoLoader.dispose();
-          replaceModelGroup(buildCollectibleGroup(modelType, pbrMat));
-        },
-      );
+            const positionedBox = new THREE.Box3().setFromObject(mesh);
+            const center = positionedBox.getCenter(new THREE.Vector3());
+            mesh.position.x -= center.x;
+            mesh.position.z -= center.z;
+            mesh.position.y -= positionedBox.min.y + 0.98;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+
+            const wrapper = new THREE.Group();
+            const plinth = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.12, 1.24, 0.2, 48),
+              pbrMat,
+            );
+            plinth.position.set(0, -1.1, 0);
+            plinth.castShadow = true;
+            plinth.receiveShadow = true;
+            wrapper.add(plinth);
+            wrapper.add(mesh);
+
+            replaceModelGroup(wrapper);
+          },
+          undefined,
+          () => {
+            if (cancelled) return;
+            replaceModelGroup(buildCollectibleGroup(modelType, pbrMat));
+          },
+        );
+      } else {
+        const dracoLoader = new DRACOLoader();
+        dracoLoader.setDecoderPath("https://www.gstatic.com/draco/v1/decoders/");
+        const gltfLoader = new GLTFLoader();
+        gltfLoader.setDRACOLoader(dracoLoader);
+
+        gltfLoader.load(
+          modelAssetUrl,
+          (gltf) => {
+            if (cancelled) return;
+            const loaded = gltf.scene;
+            const box = new THREE.Box3().setFromObject(loaded);
+            const size = box.getSize(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z) || 1;
+            const scale = 1.9 / maxDim;
+            loaded.scale.setScalar(scale);
+
+            const centeredBox = new THREE.Box3().setFromObject(loaded);
+            const center = centeredBox.getCenter(new THREE.Vector3());
+            loaded.position.sub(center);
+            loaded.position.y += 0.05;
+
+            loaded.traverse((child) => {
+              if (child instanceof THREE.Mesh) {
+                child.material = pbrMat;
+                child.castShadow = true;
+                child.receiveShadow = true;
+              }
+            });
+
+            const wrapper = new THREE.Group();
+            const plinth = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.12, 1.24, 0.2, 48),
+              pbrMat,
+            );
+            plinth.position.set(0, -1.22, 0);
+            plinth.castShadow = true;
+            plinth.receiveShadow = true;
+            wrapper.add(plinth);
+            wrapper.add(loaded);
+
+            replaceModelGroup(wrapper);
+            dracoLoader.dispose();
+          },
+          undefined,
+          () => {
+            if (cancelled) return;
+            dracoLoader.dispose();
+            replaceModelGroup(buildCollectibleGroup(modelType, pbrMat));
+          },
+        );
+      }
     } else {
       replaceModelGroup(buildCollectibleGroup(modelType, pbrMat));
     }
@@ -507,6 +594,15 @@ export function CollectibleViewport3D({
     pbrMat.needsUpdate = true;
   }, [material]);
 
+  // Apply Rust-computed 3D scale & plinth floor anchor
+  useEffect(() => {
+    transformRef.current = studioTransform;
+    if (modelGroupRef.current) {
+      modelGroupRef.current.scale.setScalar(studioTransform.visualScale);
+      modelGroupRef.current.position.y = studioTransform.plinthAnchorY;
+    }
+  }, [studioTransform]);
+
   useEffect(() => {
     if (controlsRef.current) {
       controlsRef.current.autoRotate = autoRotate;
@@ -528,8 +624,16 @@ export function CollectibleViewport3D({
   };
 
   return (
-    <div className="relative h-full min-h-[420px] w-full overflow-hidden rounded-2xl border border-zinc-800 bg-[radial-gradient(circle_at_50%_35%,#23252c_0%,#111216_65%,#0a0b0e_100%)]">
-      {/* Subtle studio grid backdrop */}
+    <div className="relative h-full min-h-[420px] w-full overflow-hidden rounded-2xl border border-zinc-800/80 bg-[radial-gradient(ellipse_at_55%_42%,#2e1d15_0%,#171311_48%,#09090a_100%)]">
+      {/* Warm foundry museum spotlight halo */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 flex items-center justify-center"
+      >
+        <div className="h-[58vmin] w-[58vmin] rounded-full border border-amber-500/10 bg-[radial-gradient(circle,rgba(251,191,36,0.09)_0%,rgba(180,83,9,0.04)_45%,transparent_72%)]" />
+        <div className="absolute h-[78vmin] w-[78vmin] rounded-full border border-white/[0.04]" />
+      </div>
+      {/* Subtle studio floor & architectural grid backdrop */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-20"

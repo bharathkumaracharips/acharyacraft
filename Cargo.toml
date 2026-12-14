@@ -8,3 +8,7 @@ members = [
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
+
+# Workaround for macOS Apple Silicon linker bug on optimized proc-macro dylibs (sqlx-macros)
+[profile.release.build-override]
+opt-level = 0

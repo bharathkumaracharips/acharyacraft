@@ -5,7 +5,7 @@ export default function ProductDetailPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-zinc-950 p-10 text-center text-xs text-zinc-400">
+        <div className="min-h-screen bg-light-surface p-10 text-center text-xs text-light-on-surface-variant">
           Loading collectible...
         </div>
       }

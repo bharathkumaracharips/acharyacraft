@@ -2,9 +2,11 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use serde::Deserialize;
 
+use crate::api::middleware::AuthenticatedUser;
 use crate::application::AppState;
 use crate::application::discovery_service::{
-    AutocompleteSuggestion, HomeDiscoveryResponse, ProductDetailResponse, SearchResponse,
+    AutocompleteSuggestion, CreateReviewInput, HomeDiscoveryResponse, ProductDetailResponse,
+    ProductReview, ProductReviewsResponse, SearchResponse, ServiceabilityResponse,
 };
 use crate::error::AppResult;
 
@@ -69,4 +71,43 @@ pub async fn product_detail_handler(
 ) -> AppResult<Json<ProductDetailResponse>> {
     let res = state.discovery.get_product_detail(&slug).await?;
     Ok(Json(res))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ServiceabilityQuery {
+    pub pincode: String,
+    #[serde(rename = "materialId")]
+    pub material_id: Option<String>,
+}
+
+pub async fn serviceability_handler(
+    State(state): State<AppState>,
+    Query(query): Query<ServiceabilityQuery>,
+) -> AppResult<Json<ServiceabilityResponse>> {
+    let res = state
+        .discovery
+        .check_serviceability(&query.pincode, query.material_id.as_deref())
+        .await?;
+    Ok(Json(res))
+}
+
+pub async fn list_reviews_handler(
+    State(state): State<AppState>,
+    Path(slug): Path<String>,
+) -> AppResult<Json<ProductReviewsResponse>> {
+    let res = state.discovery.list_reviews(&slug).await?;
+    Ok(Json(res))
+}
+
+pub async fn create_review_handler(
+    State(state): State<AppState>,
+    user: AuthenticatedUser,
+    Path(slug): Path<String>,
+    Json(payload): Json<CreateReviewInput>,
+) -> AppResult<Json<ProductReview>> {
+    let review = state
+        .discovery
+        .create_review(&slug, &user.customer_id, &payload)
+        .await?;
+    Ok(Json(review))
 }

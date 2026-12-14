@@ -1,14 +1,42 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ArrowUpDown, Flame, SearchX, ShieldCheck, X } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import {
+  ArrowRight,
+  BadgeCheck,
+  BookmarkPlus,
+  Box,
+  CheckCircle2,
+  CreditCard,
+  Eye,
+  Heart,
+  MousePointerClick,
+  Pause,
+  Play,
+  RotateCw,
+  SearchX,
+  ShieldCheck,
+  ShoppingBag,
+  Sidebar,
+  Sparkles,
+  Star,
+  Store,
+  Truck,
+  UserCheck,
+  X,
+} from "lucide-react";
 import { StoreHeader } from "@/components/layout/StoreHeader";
-import { CatalogSidebar } from "@/components/storefront/CatalogSidebar";
-import { ProductCard } from "@/components/storefront/ProductCard";
+import {
+  LifecycleThreeStage,
+  type LifecycleSceneSpec,
+} from "@/components/storefront/LifecycleThreeStage";
 import { WatchlistDrawer } from "@/components/storefront/WatchlistDrawer";
 import { ProfileDrawer } from "@/components/storefront/ProfileDrawer";
 import { ConsentBanner } from "@/components/compliance/ConsentBanner";
 import { CartDrawer } from "@/components/studio/CartDrawer";
+import { CollectibleViewport3D } from "@/components/studio/CollectibleViewport3D";
 import { trackEvent } from "@/lib/telemetry";
 import { Product3DStudioModal } from "@/components/studio/Product3DStudioModal";
 import { CheckoutModal } from "@/components/checkout/CheckoutModal";
@@ -19,6 +47,7 @@ import {
   MATERIALS,
   SCALE_OPTIONS,
   calculateConfiguredPrice,
+  formatInr,
 } from "@/lib/catalog";
 import {
   deleteMyAddress,
@@ -33,7 +62,6 @@ import type {
   CartItem,
   CategoryId,
   CollectibleProduct,
-  CollectionId,
   DeliveryAddress,
   MaterialId,
   MaterialSpec,
@@ -43,8 +71,6 @@ import type {
   ScaleOptionId,
   WatchlistEntry,
 } from "@/types/store";
-
-type SortMode = "popular" | "price-asc" | "price-desc" | "rating";
 
 const emptySubscribe = () => () => {};
 
@@ -57,6 +83,118 @@ function readStorage<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
+
+const LIFECYCLE_SCENES: Array<{
+  num: number;
+  badge: string;
+  stepLabel: string;
+  title: string;
+  caption: string;
+  icon: typeof Store;
+  three: LifecycleSceneSpec;
+}> = [
+  {
+    num: 1,
+    badge: "SCENE 01 / 05",
+    stepLabel: "Explore Products",
+    title: "Explore Sacred Idols & Collectibles",
+    caption: "Browse sacred idols, decor, and anime collectibles in 3D.",
+    icon: Store,
+    three: {
+      color: 0x9a3412,
+      wireframe: false,
+      metalness: 0.25,
+      roughness: 0.65,
+      speed: 0.006,
+      ringColor: 0x8b716a,
+    },
+  },
+  {
+    num: 2,
+    badge: "SCENE 02 / 05",
+    stepLabel: 'Click "Remix in AI"',
+    title: 'Click "Remix in AI" on Any Product',
+    caption: "Tap Remix in AI to lock the product mesh as your Main Reference.",
+    icon: MousePointerClick,
+    three: {
+      color: 0xffb59f,
+      wireframe: true,
+      metalness: 0.4,
+      roughness: 0.4,
+      speed: 0.012,
+      ringColor: 0xffb59f,
+    },
+  },
+  {
+    num: 3,
+    badge: "SCENE 03 / 05",
+    stepLabel: "Open AI Studio Interface",
+    title: "AI Co-Creation Studio Opens",
+    caption: "Your product loads into the Studio with NotebookLM-style Sources.",
+    icon: Sidebar,
+    three: {
+      color: 0xa0caff,
+      wireframe: true,
+      metalness: 0.5,
+      roughness: 0.35,
+      speed: 0.009,
+      ringColor: 0xa0caff,
+    },
+  },
+  {
+    num: 4,
+    badge: "SCENE 04 / 05",
+    stepLabel: "Edit, Add Reference & Generate",
+    title: "Edit, Add Reference & Generate",
+    caption:
+      "Attach new references, refine the prompt, and generate in Chola Bronze.",
+    icon: Sparkles,
+    three: {
+      color: 0xd97706,
+      wireframe: false,
+      metalness: 0.85,
+      roughness: 0.25,
+      speed: 0.016,
+      ringColor: 0xfd8a42,
+    },
+  },
+  {
+    num: 5,
+    badge: "SCENE 05 / 05",
+    stepLabel: "Place Order & Confirmed",
+    title: "Order Placed & Confirmed",
+    caption: "Place your custom foundry order and track casting to delivery.",
+    icon: CheckCircle2,
+    three: {
+      color: 0x15803d,
+      wireframe: false,
+      metalness: 0.65,
+      roughness: 0.3,
+      speed: 0.008,
+      ringColor: 0x15803d,
+    },
+  },
+];
+
+const PBR_CLASS_MAP: Record<MaterialId, string> = {
+  "resin-cast": "pbr-resin-cast",
+  "resin-print": "pbr-8k-resin-print",
+  "chola-bronze": "pbr-resin-cast",
+  "cast-iron": "pbr-cast-iron",
+  "sterling-silver": "pbr-sterling-silver-925",
+  "gold-18k": "pbr-resin-cast",
+  "gold-22k": "pbr-resin-cast",
+};
+
+const MATERIAL_SWATCH_MAP: Record<MaterialId, string> = {
+  "resin-cast": "bg-amber-600",
+  "resin-print": "bg-slate-400",
+  "chola-bronze": "bg-amber-700",
+  "cast-iron": "bg-zinc-700",
+  "sterling-silver": "bg-zinc-200",
+  "gold-18k": "bg-yellow-400",
+  "gold-22k": "bg-amber-400",
+};
 
 export function StorefrontClient() {
   const isHydrated = useSyncExternalStore(
@@ -72,14 +210,15 @@ export function StorefrontClient() {
   const [selectedCategory, setSelectedCategory] = useState<CategoryId | "All">(
     "All",
   );
-  const [selectedCollection, setSelectedCollection] = useState<
-    CollectionId | "All"
-  >("All");
   const [selectedMaterialId, setSelectedMaterialId] =
     useState<MaterialId>(DEFAULT_MATERIAL_ID);
-  const [popularOnly, setPopularOnly] = useState(false);
-  const [sortMode, setSortMode] = useState<SortMode>("popular");
-  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
+  const [heroScaleId, setHeroScaleId] =
+    useState<ScaleOptionId>(DEFAULT_SCALE_ID);
+  const [heroUseLive3D, setHeroUseLive3D] = useState(false);
+  const [tiltDeg, setTiltDeg] = useState({ x: 0, y: 0 });
+  const [sheenKey, setSheenKey] = useState(0);
+  const [activeScene, setActiveScene] = useState(1);
+  const [isTourPlaying, setIsTourPlaying] = useState(true);
 
   const [studioTarget, setStudioTarget] = useState<{
     product: CollectibleProduct;
@@ -169,8 +308,12 @@ export function StorefrontClient() {
     () => scales.find((s) => s.id === DEFAULT_SCALE_ID) ?? scales[0],
     [scales],
   );
+  const heroScale = useMemo(
+    () => scales.find((s) => s.id === heroScaleId) ?? defaultScale,
+    [scales, heroScaleId, defaultScale],
+  );
 
-  // Phase 1: Hydrate catalog from SQLite API on mount
+  // Hydrate catalog from SQLite API on mount
   useEffect(() => {
     let ignore = false;
     fetchCatalog()
@@ -198,7 +341,7 @@ export function StorefrontClient() {
     };
   }, []);
 
-  // Phase 1: Hydrate authenticated profile, addresses, watchlist, settings & orders from SQLite
+  // Hydrate authenticated profile, addresses, watchlist, settings & orders
   const syncAuthenticatedAccount = async () => {
     try {
       const [profile, backendOrders] = await Promise.all([
@@ -220,7 +363,6 @@ export function StorefrontClient() {
       });
       setSelectedMaterialId(profile.settings.preferredMaterialId);
 
-      // Merge any guest watchlist items into SQLite
       const guestWatchlist = readStorage<WatchlistEntry[]>("ac_watchlist", []);
       let finalWatchlist = profile.watchlist;
       for (const gw of guestWatchlist) {
@@ -260,6 +402,10 @@ export function StorefrontClient() {
         paymentMethod: "upi",
         totalInr: bo.totalInr,
         status: bo.status,
+        courierName: bo.courierName,
+        trackingAwb: bo.trackingAwb,
+        estimatedDeliveryDate: bo.estimatedDeliveryDate,
+        history: bo.history,
       }));
       setOrders(mappedOrders);
     } catch {
@@ -286,26 +432,35 @@ export function StorefrontClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const hasActiveFilters =
-    searchQuery.trim().length > 0 ||
-    selectedCategory !== "All" ||
-    selectedCollection !== "All" ||
-    popularOnly;
+  const heroProduct = useMemo(
+    () =>
+      products.find((p) => p.slug === "vighnaharta-ganesha") ?? products[0],
+    [products],
+  );
+
+  const heroPriceInr = useMemo(
+    () => calculateConfiguredPrice(heroProduct, activeMaterial, heroScale),
+    [heroProduct, activeMaterial, heroScale],
+  );
+
+  const heroWeightGrams = useMemo(() => {
+    const baseGrams = heroScale.id === "collector" ? 780 : 320;
+    const densityFactor =
+      selectedMaterialId === "sterling-silver"
+        ? 1.55
+        : selectedMaterialId === "cast-iron"
+          ? 1.85
+          : selectedMaterialId === "resin-print"
+            ? 0.92
+            : 1.0;
+    return Math.round(baseGrams * densityFactor);
+  }, [heroScale.id, selectedMaterialId]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
     const matches = products.filter((item) => {
       if (selectedCategory !== "All" && item.category !== selectedCategory) {
-        return false;
-      }
-      if (
-        selectedCollection !== "All" &&
-        item.collection !== selectedCollection
-      ) {
-        return false;
-      }
-      if (popularOnly && !item.isPopular) {
         return false;
       }
       if (!q) return true;
@@ -336,35 +491,8 @@ export function StorefrontClient() {
       return haystack.includes(q) || haystack.includes(hinglishExpanded);
     });
 
-    return [...matches].sort((a, b) => {
-      if (sortMode === "popular") {
-        return a.popularityRank - b.popularityRank;
-      }
-      if (sortMode === "rating") {
-        return b.rating - a.rating || a.popularityRank - b.popularityRank;
-      }
-      const priceA = calculateConfiguredPrice(a, activeMaterial, defaultScale);
-      const priceB = calculateConfiguredPrice(b, activeMaterial, defaultScale);
-      return sortMode === "price-asc" ? priceA - priceB : priceB - priceA;
-    });
-  }, [
-    searchQuery,
-    selectedCategory,
-    selectedCollection,
-    popularOnly,
-    sortMode,
-    activeMaterial,
-    defaultScale,
-    products,
-  ]);
-
-  const popularProducts = useMemo(
-    () =>
-      products
-        .filter((p) => p.isPopular)
-        .sort((a, b) => a.popularityRank - b.popularityRank),
-    [products],
-  );
+    return [...matches].sort((a, b) => a.popularityRank - b.popularityRank);
+  }, [searchQuery, selectedCategory, products]);
 
   // Page ping heartbeat (15s) for dwell-time signal
   useEffect(() => {
@@ -419,7 +547,6 @@ export function StorefrontClient() {
         { key, product, material, scale, unitPriceInr, quantity: 1 },
       ];
     });
-    setIsCartOpen(true);
   };
 
   const handleUpdateQty = (key: string, delta: number) => {
@@ -462,18 +589,29 @@ export function StorefrontClient() {
   };
 
   const isWishlisted = (productId: string) =>
-    watchlist.some((w) => w.productId === productId);
+    isHydrated && watchlist.some((w) => w.productId === productId);
 
-  const resetAllFilters = () => {
-    setSearchQuery("");
-    setSelectedCategory("All");
-    setSelectedCollection("All");
-    setPopularOnly(false);
-    setSortMode("popular");
+  const handleSelectMaterial = (matId: MaterialId) => {
+    setSelectedMaterialId(matId);
+    setSheenKey((k) => k + 1);
   };
 
+  useEffect(() => {
+    if (!isTourPlaying) return;
+    const timer = setInterval(() => {
+      setActiveScene((s) => (s >= 5 ? 1 : s + 1));
+    }, 3600);
+    return () => clearInterval(timer);
+  }, [isTourPlaying]);
+
+  const currentSceneMeta =
+    LIFECYCLE_SCENES.find((s) => s.num === activeScene) ?? LIFECYCLE_SCENES[0];
+
   return (
-    <div id="top" className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div
+      id="top"
+      className="min-h-screen bg-light-surface text-light-on-surface font-body"
+    >
       <StoreHeader
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -483,239 +621,915 @@ export function StorefrontClient() {
         onOpenWatchlist={() => setIsWatchlistOpen(true)}
         onOpenCart={() => setIsCartOpen(true)}
         onOpenProfile={() => setIsProfileOpen(true)}
-        onToggleMobileFilters={() => setIsMobileFiltersOpen(true)}
+        onSelectCategory={(cat) => setSelectedCategory(cat as CategoryId)}
       />
 
-      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
-        <div className="flex gap-8">
-          {/* Left Sidebar: Categories, Collections, Material */}
-          <CatalogSidebar
-            products={products}
-            selectedCategory={selectedCategory}
-            selectedCollection={selectedCollection}
-            selectedMaterialId={selectedMaterialId}
-            popularOnly={popularOnly}
-            hasActiveFilters={hasActiveFilters}
-            onSelectCategory={(cat) => {
-              setSelectedCategory(cat);
-              setIsMobileFiltersOpen(false);
-            }}
-            onSelectCollection={(col) => {
-              setSelectedCollection(col);
-              setIsMobileFiltersOpen(false);
-            }}
-            onSelectMaterial={(id) => setSelectedMaterialId(id)}
-            onTogglePopularOnly={() => setPopularOnly((prev) => !prev)}
-            onResetFilters={resetAllFilters}
-            isMobileOpen={isMobileFiltersOpen}
-            onCloseMobile={() => setIsMobileFiltersOpen(false)}
-          />
-
-          {/* Main Storefront Feed */}
-          <div className="min-w-0 flex-1 space-y-8">
-            {/* Compact Storefront Status & Sort Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 px-4 py-3.5">
-              <div>
-                <h1 className="text-base font-semibold text-zinc-100 sm:text-lg">
-                  {hasActiveFilters
-                    ? "Relevant Collectibles"
-                    : "Trending & Popular in India"}
-                </h1>
-                <p className="text-xs text-zinc-400">
-                  Idols, home decor, anime &amp; cinema collectibles in{" "}
-                  <span className="font-medium text-amber-300">
-                    {activeMaterial.name}
-                  </span>{" "}
-                  · Click <span className="text-zinc-200">3D View</span> to
-                  preview materials live
-                </p>
+      <main className="w-full overflow-x-clip">
+        {/* HERO + SHOPPABLE 3D MATERIAL CUSTOMIZER */}
+        <section
+          id="studio"
+          className="max-w-7xl mx-auto px-4 sm:px-6 min-h-[calc(100dvh-5rem)] flex items-center py-6 sm:py-8 lg:py-10"
+        >
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+            {/* Left Column: Storefront Hero & CTAs */}
+            <div className="lg:col-span-6 flex flex-col gap-4 sm:gap-5">
+              <div className="animate-hero-in flex flex-wrap items-center gap-2">
+                <span
+                  role="status"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success text-on-success font-label text-xs font-semibold"
+                >
+                  <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Hand-Cast in India</span>
+                </span>
+                <span className="font-mono text-[11px] font-bold tracking-wider text-light-on-surface-variant">
+                  Idols • Home Decor • Anime Collectibles
+                </span>
               </div>
 
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-xs text-zinc-400">
-                  {filteredProducts.length}{" "}
-                  {filteredProducts.length === 1 ? "item" : "items"}
-                </span>
+              <h1 className="animate-hero-delay-1 font-headline text-[clamp(2rem,4vw,3.5rem)] leading-[1.08] tracking-[-0.03em] font-bold text-light-on-surface text-balance">
+                Sculptures Cast in Your Choice of Material.
+              </h1>
 
-                <label className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-300">
-                  <ArrowUpDown className="h-3.5 w-3.5 text-zinc-500" />
-                  <select
-                    value={sortMode}
-                    onChange={(e) => setSortMode(e.target.value as SortMode)}
-                    aria-label="Sort collectibles"
-                    className="bg-transparent text-xs font-medium text-zinc-200 focus:outline-none"
+              <p className="animate-hero-delay-2 font-body text-[clamp(0.95rem,1.2vw,1.125rem)] leading-relaxed text-light-on-surface-variant max-w-prose text-pretty">
+                Preview any sacred idol, modern decor vessel, or anime
+                collectible in 3D. Choose{" "}
+                <strong className="font-semibold text-light-on-surface">
+                  Resin Cast
+                </strong>
+                ,{" "}
+                <strong className="font-semibold text-light-on-surface">
+                  8K Resin Print
+                </strong>
+                ,{" "}
+                <strong className="font-semibold text-light-on-surface">
+                  Sterling Silver 925
+                </strong>
+                , or{" "}
+                <strong className="font-semibold text-light-on-surface">
+                  Cast Iron
+                </strong>
+                —or design a custom piece with AI.
+              </p>
+
+              {/* Primary Storefront Actions */}
+              <div className="animate-hero-delay-2 flex flex-col gap-4 pt-1">
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href="#catalog"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-light-primary text-light-on-primary font-label text-sm font-semibold transition-transform duration-150 hover:bg-light-primary-container active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary"
                   >
-                    <option value="popular" className="bg-zinc-950">
-                      Most Popular
-                    </option>
-                    <option value="price-asc" className="bg-zinc-950">
-                      Price: Low to High
-                    </option>
-                    <option value="price-desc" className="bg-zinc-950">
-                      Price: High to Low
-                    </option>
-                    <option value="rating" className="bg-zinc-950">
-                      Top Rated
-                    </option>
-                  </select>
-                </label>
+                    <span>Shop Collection</span>
+                  </a>
+
+                  <Link
+                    href="/studio"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-sm font-semibold transition-colors duration-150 hover:bg-light-surface-container active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary"
+                  >
+                    <Sparkles
+                      className="h-4 w-4 text-light-primary"
+                      aria-hidden="true"
+                    />
+                    <span>Design Custom Piece</span>
+                  </Link>
+                </div>
+
+                {/* Shopper Promise Strip */}
+                <div className="grid grid-cols-3 gap-4 pt-4 border-t border-light-outline-variant">
+                  <div className="flex flex-col">
+                    <span className="font-headline text-lg sm:text-xl font-semibold text-light-on-surface">
+                      Zero Signup
+                    </span>
+                    <span className="font-body text-[13px] text-light-on-surface-variant">
+                      Browse &amp; add as guest
+                    </span>
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="font-headline text-lg sm:text-xl font-semibold text-light-on-surface">
+                      UPI &amp; COD
+                    </span>
+                    <span className="font-body text-[13px] text-light-on-surface-variant">
+                      Insured India delivery
+                    </span>
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="font-headline text-lg sm:text-xl font-semibold text-light-on-surface">
+                      7-Day Return
+                    </span>
+                    <span className="font-body text-[13px] text-light-on-surface-variant">
+                      30-day price guarantee
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Active Filter Chips */}
-            {hasActiveFilters && (
-              <div className="flex flex-wrap items-center gap-2">
-                {searchQuery.trim() && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-xs text-zinc-200 hover:border-zinc-600"
-                  >
-                    <span>Search: &ldquo;{searchQuery.trim()}&rdquo;</span>
-                    <X className="h-3 w-3 text-zinc-400" />
-                  </button>
-                )}
+            {/* Right Column: Shoppable 3D Product Customizer */}
+            <div className="lg:col-span-6 studio-perspective">
+              <div className="relative rounded-2xl bg-dark-surface-container-low text-dark-on-surface border border-dark-outline-variant p-4 sm:p-5 lg:p-6 overflow-hidden shadow-2xl">
+                {/* Top Product Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-dark-outline-variant">
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex h-2.5 w-2.5">
+                      <span className="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-dark-primary" />
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-dark-primary" />
+                    </span>
+                    <span className="font-mono text-[11px] font-bold tracking-wider text-dark-on-surface">
+                      LIVE 3D PREVIEW • {heroProduct.name.toUpperCase()}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {/* Live 3D Toggle */}
+                    <button
+                      type="button"
+                      onClick={() => setHeroUseLive3D((v) => !v)}
+                      aria-pressed={heroUseLive3D}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-mono text-[11px] font-bold border transition-colors ${
+                        heroUseLive3D
+                          ? "border-dark-primary bg-dark-primary/15 text-dark-primary"
+                          : "border-dark-outline-variant bg-dark-surface-container-high text-dark-on-surface-variant hover:text-dark-on-surface"
+                      }`}
+                    >
+                      <RotateCw className="h-3 w-3" />
+                      <span>{heroUseLive3D ? "Studio Photo" : "3D Orbit"}</span>
+                    </button>
+
+                    {/* Scale Toggle (6 in vs 10 in) */}
+                    <div className="flex items-center gap-1 bg-dark-surface-container-high p-1 rounded-full">
+                      <button
+                        type="button"
+                        onClick={() => setHeroScaleId("standard")}
+                        aria-pressed={heroScaleId === "standard"}
+                        className={`px-3 py-1 rounded-full font-mono text-[11px] font-bold transition-colors ${
+                          heroScaleId === "standard"
+                            ? "bg-dark-primary text-dark-on-primary"
+                            : "text-dark-on-surface-variant hover:text-dark-on-surface"
+                        }`}
+                      >
+                        6 in Desk
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHeroScaleId("collector")}
+                        aria-pressed={heroScaleId === "collector"}
+                        className={`px-3 py-1 rounded-full font-mono text-[11px] font-bold transition-colors ${
+                          heroScaleId === "collector"
+                            ? "bg-dark-primary text-dark-on-primary"
+                            : "text-dark-on-surface-variant hover:text-dark-on-surface"
+                        }`}
+                      >
+                        10 in Display
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3D Viewport Stage */}
+                <div
+                  onMouseMove={(e) => {
+                    if (heroUseLive3D) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const xPct = (e.clientX - rect.left) / rect.width - 0.5;
+                    const yPct = (e.clientY - rect.top) / rect.height - 0.5;
+                    setTiltDeg({
+                      x: Number((-yPct * 12).toFixed(2)),
+                      y: Number((xPct * 14).toFixed(2)),
+                    });
+                  }}
+                  onMouseLeave={() => setTiltDeg({ x: 0, y: 0 })}
+                  className="relative my-3 sm:my-4 h-[clamp(13.5rem,33dvh,21rem)] rounded-xl bg-dark-surface-container-lowest overflow-hidden flex items-center justify-center"
+                >
+                  {heroUseLive3D ? (
+                    <CollectibleViewport3D
+                      modelType={heroProduct.modelType}
+                      modelAssetUrl={heroProduct.modelAssetUrl}
+                      productName={heroProduct.name}
+                      material={activeMaterial}
+                    />
+                  ) : (
+                    <>
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-25">
+                        <div className="w-64 h-64 rounded-full border border-dashed border-dark-outline animate-orbit-slow" />
+                      </div>
+
+                      <div
+                        style={{
+                          transform: `rotateX(${tiltDeg.x}deg) rotateY(${tiltDeg.y}deg)`,
+                          transition: "transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)",
+                          transformStyle: "preserve-3d",
+                        }}
+                        className="relative w-full h-full flex items-center justify-center p-4"
+                      >
+                        <Image
+                          src={
+                            heroProduct.imageUrl ??
+                            "/images/products/vighnaharta-ganesha.jpg"
+                          }
+                          alt={`${heroProduct.name} 3D Collectible Sculpture`}
+                          width={320}
+                          height={320}
+                          className={`animate-float-sculpture max-h-[clamp(11rem,28dvh,18rem)] w-auto object-contain rounded-lg transition-all duration-300 ${PBR_CLASS_MAP[selectedMaterialId]}`}
+                        />
+                      </div>
+
+                      {sheenKey > 0 && (
+                        <div
+                          key={sheenKey}
+                          className="animate-sheen-active pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent"
+                        />
+                      )}
+                    </>
+                  )}
+
+                  {/* Floating Quick Specs */}
+                  <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-1 rounded bg-dark-surface/85 border border-dark-outline-variant font-mono text-[11px] font-bold text-dark-on-surface">
+                      MATERIAL:{" "}
+                      <span className="text-dark-primary">
+                        {activeMaterial.name}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setStudioTarget({
+                          product: heroProduct,
+                          materialId: selectedMaterialId,
+                        })
+                      }
+                      className="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded bg-dark-surface/85 border border-dark-outline-variant font-mono text-[11px] font-bold text-dark-on-surface-variant hover:text-dark-primary transition-colors"
+                    >
+                      <Box className="h-3 w-3" />
+                      <span>Full 3D Studio</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Live Price & Weight Bar */}
+                <div className="flex items-end justify-between gap-4 pb-4">
+                  <div>
+                    <span className="font-mono text-[11px] font-bold text-dark-on-surface-variant block">
+                      Selected Material &amp; Weight
+                    </span>
+                    <span className="font-headline text-base font-semibold text-dark-on-surface">
+                      {activeMaterial.name} • {heroWeightGrams}g
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-mono text-[11px] font-bold text-dark-on-surface-variant block">
+                      Price (incl. GST)
+                    </span>
+                    <span className="font-headline text-[28px] leading-[34px] font-semibold text-dark-primary tabular-nums">
+                      {formatInr(heroPriceInr)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 4 Material Selector Chips */}
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4"
+                  role="group"
+                  aria-label="Select casting material"
+                >
+                  {materials.map((mat) => {
+                    const isActive = mat.id === selectedMaterialId;
+                    return (
+                      <button
+                        key={mat.id}
+                        type="button"
+                        onClick={() => handleSelectMaterial(mat.id)}
+                        aria-pressed={isActive}
+                        className={`flex flex-col items-start p-2.5 rounded-lg border text-left transition-all duration-150 ${
+                          isActive
+                            ? "border-dark-primary bg-dark-surface-container-highest"
+                            : "border-dark-outline-variant bg-dark-surface-container hover:border-dark-primary"
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 w-full">
+                          <span
+                            className={`w-3 h-3 rounded-full shrink-0 border border-white/25 ${MATERIAL_SWATCH_MAP[mat.id]}`}
+                          />
+                          <span className="font-label text-xs font-semibold text-dark-on-surface truncate">
+                            {mat.name}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[11px] font-bold text-dark-on-surface-variant mt-1">
+                          {mat.id === "resin-cast"
+                            ? "Default (1.0x)"
+                            : `${mat.priceMultiplier.toFixed(1)}x`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Instant Add to Bag CTA */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    addToBag(heroProduct, selectedMaterialId, heroScaleId)
+                  }
+                  className="w-full py-3.5 px-6 rounded-full bg-dark-primary text-dark-on-primary font-label text-sm font-semibold flex items-center justify-center gap-2 transition-transform duration-150 hover:opacity-95 active:scale-[0.98]"
+                >
+                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    Add {activeMaterial.name} to Bag —{" "}
+                    {formatInr(heroPriceInr)}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* MOST SELLING & TOP TRENDING COLLECTIBLES */}
+        <section
+          id="catalog"
+          className="bg-light-surface-container-low border-y border-light-outline-variant min-h-[calc(100dvh-5rem)] py-10 sm:py-14 lg:py-16 flex flex-col justify-center"
+        >
+          <div className="w-full max-w-7xl mx-auto px-4 sm:px-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 sm:mb-8">
+              <div>
+                <span className="font-mono text-[11px] font-bold tracking-wider uppercase text-light-primary block mb-1.5">
+                  Top Trending • Most Selling Designs
+                </span>
+                <h2 className="font-headline text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.15] tracking-[-0.02em] font-bold text-light-on-surface">
+                  Most Selling Sculptures
+                </h2>
+                <p className="font-body text-[15px] text-light-on-surface-variant mt-1">
+                  Hand-picked collector favorites across Sacred Idols, Home
+                  Decor, and Anime &amp; Cinema.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
                 {selectedCategory !== "All" && (
                   <button
                     type="button"
                     onClick={() => setSelectedCategory("All")}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-xs text-zinc-200 hover:border-zinc-600"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-surface-container-lowest border border-light-outline-variant font-label text-xs font-semibold text-light-primary hover:border-light-primary transition-colors"
                   >
-                    <span>Category: {selectedCategory}</span>
-                    <X className="h-3 w-3 text-zinc-400" />
+                    <span>{selectedCategory}</span>
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 )}
-                {selectedCollection !== "All" && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCollection("All")}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs text-amber-200 hover:border-amber-500/60"
-                  >
-                    <span>Collection: {selectedCollection}</span>
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
-                {popularOnly && (
-                  <button
-                    type="button"
-                    onClick={() => setPopularOnly(false)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs text-amber-200"
-                  >
-                    <span>Popular Only</span>
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
+                <Link
+                  href="/products"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-light-primary text-light-on-primary font-label text-xs font-semibold hover:bg-light-primary-container transition-colors active:scale-95"
+                >
+                  <span>Explore More</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+
+            {searchQuery.trim() && (
+              <div className="mb-6 flex items-center justify-between rounded-xl border border-light-outline-variant bg-light-surface-container-lowest px-4 py-2.5 text-sm">
+                <span>
+                  Showing <strong>{filteredProducts.length}</strong> results for{" "}
+                  <span className="font-mono font-bold text-light-primary">
+                    &ldquo;{searchQuery}&rdquo;
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="inline-flex items-center gap-1 font-label text-xs font-semibold text-light-primary hover:underline"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Clear search
+                </button>
               </div>
             )}
 
-            {/* First Show: Popular Items (when browsing default homepage) */}
-            {!hasActiveFilters && (
-              <section aria-labelledby="popular-heading" className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Flame className="h-4 w-4 text-amber-400" />
-                    <h2
-                      id="popular-heading"
-                      className="text-sm font-semibold tracking-wider text-zinc-200 uppercase"
-                    >
-                      Popular First · Collector Favorites
-                    </h2>
-                  </div>
-                  <span className="text-xs text-zinc-500">
-                    Top commissioned pieces
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-                  {popularProducts.map((product) => (
-                    <ProductCard
-                      key={`pop-${product.id}`}
-                      product={product}
-                      globalMaterialId={selectedMaterialId}
-                      isWishlisted={isHydrated && isWishlisted(product.id)}
-                      onToggleWatchlist={toggleWatchlist}
-                      onOpenStudio={(prod, matId) =>
-                        setStudioTarget({ product: prod, materialId: matId })
-                      }
-                      onAddToBag={(prod, matId) => addToBag(prod, matId)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Main Catalog / Search Results Grid */}
-            <section aria-labelledby="catalog-heading" className="space-y-4">
-              {!hasActiveFilters && (
-                <div className="flex items-center justify-between border-t border-zinc-900 pt-6">
-                  <h2
-                    id="catalog-heading"
-                    className="text-sm font-semibold tracking-wider text-zinc-200 uppercase"
-                  >
-                    Full Foundry Catalog
-                  </h2>
-                  <span className="text-xs text-zinc-500">
-                    Sorted by{" "}
-                    {sortMode === "popular"
-                      ? "Popularity"
-                      : sortMode === "price-asc"
-                        ? "Price (Low → High)"
-                        : sortMode === "price-desc"
-                          ? "Price (High → Low)"
-                          : "Top Rated"}
-                  </span>
-                </div>
-              )}
-
-              {filteredProducts.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900/30 px-6 py-16 text-center">
-                  <SearchX className="h-10 w-10 text-zinc-600" />
-                  <h3 className="mt-4 text-base font-semibold text-zinc-200">
-                    No matching collectibles found
-                  </h3>
-                  <p className="mt-1 max-w-sm text-xs text-zinc-400">
-                    Try clearing your search or switching categories and
-                    collections in the sidebar.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={resetAllFilters}
-                    className="mt-5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400"
-                  >
-                    Reset All Filters
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-                  {filteredProducts.map((product) => (
-                    <ProductCard
+            {/* Product Grid */}
+            {filteredProducts.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-light-outline-variant bg-light-surface-container-lowest py-16 text-center">
+                <SearchX className="h-10 w-10 text-light-on-surface-variant mb-3" />
+                <p className="font-headline text-lg font-semibold text-light-on-surface">
+                  No matching collectibles found
+                </p>
+                <p className="font-body text-sm text-light-on-surface-variant mt-1">
+                  Try searching for Ganesha, Shiva, Buddha, Ronin, or switch
+                  category filters.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSelectedCategory("All");
+                  }}
+                  className="mt-4 px-5 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-xs font-semibold"
+                >
+                  Reset Filters
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                {filteredProducts.map((product) => {
+                  const displayPrice = calculateConfiguredPrice(
+                    product,
+                    activeMaterial,
+                    defaultScale,
+                  );
+                  const wishlisted = isWishlisted(product.id);
+                  return (
+                    <article
                       key={product.id}
-                      product={product}
-                      globalMaterialId={selectedMaterialId}
-                      isWishlisted={isHydrated && isWishlisted(product.id)}
-                      onToggleWatchlist={toggleWatchlist}
-                      onOpenStudio={(prod, matId) =>
-                        setStudioTarget({ product: prod, materialId: matId })
-                      }
-                      onAddToBag={(prod, matId) => addToBag(prod, matId)}
+                      className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex flex-col group transition-shadow hover:shadow-lg"
+                    >
+                      <div className="relative aspect-square bg-light-surface-container overflow-hidden">
+                        <Link
+                          href={`/products/${product.slug}`}
+                          onClick={() =>
+                            void trackEvent("product_list_click", {
+                              sku: product.sku,
+                              list_id: "storefront_catalog",
+                              rank_pos: product.popularityRank,
+                            })
+                          }
+                          className="block w-full h-full"
+                        >
+                          <Image
+                            src={
+                              product.imageUrl ??
+                              "/images/products/vighnaharta-ganesha.jpg"
+                            }
+                            alt={product.name}
+                            fill
+                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                            className="object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        </Link>
+                        {product.isPopular ? (
+                          <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-light-primary text-light-on-primary font-mono text-[11px] font-bold">
+                            Popular
+                          </span>
+                        ) : (
+                          <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-dark-surface/85 text-dark-on-surface font-mono text-[11px] font-bold">
+                            {product.collection}
+                          </span>
+                        )}
+
+                        <button
+                          type="button"
+                          aria-label={
+                            wishlisted
+                              ? `Remove ${product.name} from watchlist`
+                              : `Save ${product.name} to watchlist`
+                          }
+                          onClick={() =>
+                            toggleWatchlist(product.id, selectedMaterialId)
+                          }
+                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-light-surface/90 text-light-on-surface flex items-center justify-center hover:text-light-primary transition-colors shadow-sm"
+                        >
+                          <Heart
+                            className={`h-4 w-4 ${
+                              wishlisted
+                                ? "fill-light-primary text-light-primary"
+                                : ""
+                            }`}
+                          />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStudioTarget({
+                              product,
+                              materialId: selectedMaterialId,
+                            })
+                          }
+                          className="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-dark-surface/85 text-dark-on-surface font-mono text-[11px] font-bold hover:bg-dark-surface transition-colors"
+                        >
+                          <Eye className="h-3 w-3 text-dark-primary" />
+                          <span>3D Studio</span>
+                        </button>
+                      </div>
+
+                      <div className="p-4 flex flex-col flex-1 justify-between gap-3">
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[11px] font-bold text-light-on-surface-variant">
+                              {product.category}
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-accent">
+                              <Star className="h-3 w-3 fill-accent text-accent" />
+                              {product.rating.toFixed(1)}
+                            </span>
+                          </div>
+                          <Link
+                            href={`/products/${product.slug}`}
+                            className="block font-headline text-base font-semibold text-light-on-surface mt-1 hover:text-light-primary transition-colors"
+                          >
+                            {product.name}
+                          </Link>
+                          <p className="font-body text-[13px] text-light-on-surface-variant line-clamp-1">
+                            {product.subtitle}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-3 border-t border-light-outline-variant">
+                          <div>
+                            <span className="font-mono text-[10px] font-bold text-light-on-surface-variant block">
+                              {activeMaterial.name}
+                            </span>
+                            <span className="font-headline text-xl font-semibold text-light-primary tabular-nums">
+                              {formatInr(displayPrice)}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              addToBag(
+                                product,
+                                selectedMaterialId,
+                                DEFAULT_SCALE_ID,
+                              )
+                            }
+                            className="px-3.5 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-xs font-semibold hover:bg-light-primary-container transition-colors active:scale-95"
+                          >
+                            Add to Bag
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* CUSTOM AI CO-CREATION STUDIO: 5-SCENE 3D LIFECYCLE TUTORIAL */}
+        <section
+          id="ai-studio"
+          className="bg-dark-surface text-dark-on-surface min-h-[min(82dvh,48rem)] py-12 sm:py-16 flex items-center border-b border-dark-outline-variant"
+        >
+          <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            {/* Left (5 cols): Story & Interactive 5-Scene Tutorial Stepper */}
+            <div className="lg:col-span-5 flex flex-col gap-4">
+              <span className="font-mono text-[11px] font-bold tracking-wider text-dark-primary">
+                INTERACTIVE 3D LIFECYCLE • AI CO-CREATION
+              </span>
+              <h2 className="font-headline text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.15] tracking-[-0.02em] font-bold text-dark-on-surface text-balance">
+                Imagine It. Preview in 3D. We Cast &amp; Ship It.
+              </h2>
+              <p className="font-body text-[15px] leading-6 text-dark-on-surface-variant text-pretty">
+                Watch the 5-step journey from browsing our catalog to remixing
+                in AI Studio, adding references, and placing your custom foundry
+                order.
+              </p>
+
+              {/* 5-Scene Stepper */}
+              <div className="rounded-xl bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant overflow-hidden">
+                {LIFECYCLE_SCENES.map((sc) => {
+                  const Icon = sc.icon;
+                  const isCurrent = sc.num === activeScene;
+                  return (
+                    <button
+                      key={sc.num}
+                      type="button"
+                      onClick={() => setActiveScene(sc.num)}
+                      className={`w-full px-4 py-3 flex items-center justify-between gap-2 text-left transition-colors ${
+                        isCurrent
+                          ? "bg-dark-surface-container-high"
+                          : "hover:bg-dark-surface-container"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`font-mono text-[11px] font-bold shrink-0 ${
+                            isCurrent
+                              ? "text-dark-primary"
+                              : "text-dark-on-surface-variant"
+                          }`}
+                        >
+                          0{sc.num}
+                        </span>
+                        <span
+                          className={`font-label text-xs font-semibold truncate ${
+                            isCurrent
+                              ? "text-dark-on-surface"
+                              : "text-dark-on-surface-variant"
+                          }`}
+                        >
+                          {sc.stepLabel}
+                        </span>
+                      </div>
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${
+                          isCurrent
+                            ? "text-dark-primary"
+                            : "text-dark-on-surface-variant"
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <Link
+                  href="/studio"
+                  className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-dark-primary text-dark-on-primary font-label text-sm font-semibold hover:opacity-95 transition-opacity"
+                >
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  <span>Open AI Studio</span>
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => setIsTourPlaying((p) => !p)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface font-label text-xs font-semibold hover:border-dark-primary transition-colors"
+                >
+                  {isTourPlaying ? (
+                    <>
+                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Pause Tour</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Play Tour</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Right (7 cols): Three.js 3D Interactive Lifecycle Stage */}
+            <div className="lg:col-span-7 rounded-xl bg-dark-surface-container-low border border-dark-outline-variant overflow-hidden flex flex-col">
+              {/* Top Scene Status Bar */}
+              <div className="px-4 py-3 border-b border-dark-outline-variant bg-dark-surface-container flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="px-2.5 py-1 rounded-full bg-dark-primary text-dark-on-primary font-mono text-[11px] font-bold shrink-0">
+                    {currentSceneMeta.badge}
+                  </span>
+                  <span className="font-label text-sm font-semibold text-dark-on-surface truncate">
+                    {currentSceneMeta.title}
+                  </span>
+                </div>
+                <span className="font-mono text-[11px] font-bold text-dark-tertiary shrink-0">
+                  THREE.JS PBR STAGE
+                </span>
+              </div>
+
+              {/* Three.js WebGL 3D Viewport + Synchronized Tutorial Overlay */}
+              <div className="relative h-96 bg-dark-surface-container-lowest overflow-hidden">
+                <LifecycleThreeStage sceneSpec={currentSceneMeta.three} />
+
+                {activeScene === 1 && (
+                  <div className="absolute inset-x-4 bottom-4 rounded-lg bg-dark-surface-container/95 border border-dark-outline-variant p-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative w-12 h-12 rounded overflow-hidden border border-dark-outline-variant shrink-0">
+                        <Image
+                          src={
+                            heroProduct.imageUrl ??
+                            "/images/products/vighnaharta-ganesha.jpg"
+                          }
+                          alt={heroProduct.name}
+                          fill
+                          sizes="48px"
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-headline text-sm font-semibold text-dark-on-surface truncate">
+                          {heroProduct.name}
+                        </span>
+                        <span className="font-mono text-[11px] font-bold text-dark-on-surface-variant">
+                          6 in • Resin Cast • ₹2,499
+                        </span>
+                      </div>
+                    </div>
+                    <span className="px-3 py-1.5 rounded-full bg-dark-surface-container-high border border-dark-outline-variant font-label text-xs font-semibold text-dark-on-surface shrink-0">
+                      Browsing Catalog
+                    </span>
+                  </div>
+                )}
+
+                {activeScene === 2 && (
+                  <div className="absolute inset-x-4 bottom-4 rounded-lg bg-dark-surface-container/95 border border-dark-primary p-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative w-12 h-12 rounded overflow-hidden border border-dark-primary shrink-0">
+                        <Image
+                          src={
+                            heroProduct.imageUrl ??
+                            "/images/products/vighnaharta-ganesha.jpg"
+                          }
+                          alt={heroProduct.name}
+                          fill
+                          sizes="48px"
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-headline text-sm font-semibold text-dark-on-surface truncate">
+                          Product Selected
+                        </span>
+                        <span className="font-body text-xs text-dark-on-surface-variant">
+                          Locking base geometry as Main Reference...
+                        </span>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-dark-primary text-dark-on-primary font-label text-xs font-semibold shrink-0">
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Remix in AI</span>
+                    </span>
+                  </div>
+                )}
+
+                {activeScene === 3 && (
+                  <div className="absolute inset-x-4 bottom-4 rounded-lg bg-dark-surface-container/95 border border-dark-outline-variant p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <BookmarkPlus
+                        className="h-5 w-5 text-dark-primary shrink-0"
+                        aria-hidden="true"
+                      />
+                      <div className="flex flex-col">
+                        <span className="font-label text-sm font-semibold text-dark-on-surface">
+                          AI Studio • Sources Loaded
+                        </span>
+                        <span className="font-mono text-[11px] font-bold text-dark-on-surface-variant">
+                          MAIN MODEL: {heroProduct.name} (Locked)
+                        </span>
+                      </div>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-dark-surface-container-high font-mono text-[11px] font-bold text-dark-tertiary self-start sm:self-center">
+                      3 FREE GENS LEFT
+                    </span>
+                  </div>
+                )}
+
+                {activeScene === 4 && (
+                  <div className="absolute inset-x-4 bottom-4 rounded-lg bg-dark-surface-container/95 border border-dark-secondary p-3 flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold text-dark-secondary">
+                        + ADDED REF: Lotus Pedestal Relief
+                      </span>
+                      <span className="font-mono text-[11px] font-bold text-dark-primary">
+                        CHOLA BRONZE PBR
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-body text-[13px] text-dark-on-surface truncate">
+                        &ldquo;Deepen lotus relief &amp; cast in aged Chola
+                        bronze...&rdquo;
+                      </span>
+                      <span className="px-3 py-1 rounded-full bg-dark-primary text-dark-on-primary font-label text-xs font-semibold shrink-0">
+                        Generated ✓
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {activeScene === 5 && (
+                  <div className="absolute inset-x-4 bottom-4 rounded-lg bg-dark-surface-container/95 border border-success p-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <CheckCircle2
+                        className="h-6 w-6 text-success shrink-0"
+                        aria-hidden="true"
+                      />
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-headline text-sm font-semibold text-dark-on-surface truncate">
+                          Order #AC-2026-8419 Successful!
+                        </span>
+                        <span className="font-body text-xs text-dark-on-surface-variant">
+                          Foundry casting queued • Ships in 3–4 days
+                        </span>
+                      </div>
+                    </div>
+                    <span className="px-3 py-1.5 rounded-full bg-success text-on-success font-label text-xs font-semibold shrink-0">
+                      Confirmed ✓
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Caption & Scene Progress Dots */}
+              <div className="px-4 py-3 border-t border-dark-outline-variant bg-dark-surface-container flex items-center justify-between gap-4">
+                <p className="font-body text-[13px] text-dark-on-surface-variant truncate">
+                  {currentSceneMeta.caption}
+                </p>
+                <div
+                  className="flex items-center gap-1.5 shrink-0"
+                  aria-label="Tutorial progress"
+                >
+                  {LIFECYCLE_SCENES.map((sc) => (
+                    <button
+                      key={sc.num}
+                      type="button"
+                      aria-label={`Scene ${sc.num}`}
+                      onClick={() => setActiveScene(sc.num)}
+                      className={`h-1.5 rounded-full transition-all ${
+                        sc.num === activeScene
+                          ? "w-5 bg-dark-primary"
+                          : "w-2 bg-dark-outline-variant"
+                      }`}
                     />
                   ))}
                 </div>
-              )}
-            </section>
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
+
+        {/* SHOPPER TRUST & ORDER TRACKING HIGHLIGHTS */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 lg:py-16">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="p-6 rounded-xl bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-2">
+              <UserCheck
+                className="h-6 w-6 text-light-primary"
+                aria-hidden="true"
+              />
+              <h3 className="font-headline text-base font-semibold text-light-on-surface">
+                Guest-First Shopping
+              </h3>
+              <p className="font-body text-[13px] text-light-on-surface-variant">
+                Add to bag and watchlist freely. Verify via mobile OTP only when
+                checking out.
+              </p>
+            </div>
+
+            <Link
+              href="/track"
+              className="p-6 rounded-xl bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-2 hover:border-light-primary transition-colors group"
+            >
+              <Truck
+                className="h-6 w-6 text-light-primary group-hover:translate-x-0.5 transition-transform"
+                aria-hidden="true"
+              />
+              <h3 className="font-headline text-base font-semibold text-light-on-surface">
+                5-Stage Live Tracking
+              </h3>
+              <p className="font-body text-[13px] text-light-on-surface-variant">
+                Follow your piece from 3D printing and casting through curing
+                and courier dispatch.
+              </p>
+            </Link>
+
+            <div className="p-6 rounded-xl bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-2">
+              <CreditCard
+                className="h-6 w-6 text-light-primary"
+                aria-hidden="true"
+              />
+              <h3 className="font-headline text-base font-semibold text-light-on-surface">
+                UPI, Cards &amp; COD
+              </h3>
+              <p className="font-body text-[13px] text-light-on-surface-variant">
+                Instant UPI checkout or Cash on Delivery across 19,000+ Indian
+                pincodes.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-xl bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-2">
+              <ShieldCheck
+                className="h-6 w-6 text-light-primary"
+                aria-hidden="true"
+              />
+              <h3 className="font-headline text-base font-semibold text-light-on-surface">
+                Transparent Pricing
+              </h3>
+              <p className="font-body text-[13px] text-light-on-surface-variant">
+                Server-verified INR pricing with 30-day lowest price disclosure
+                and zero hidden fees.
+              </p>
+            </div>
+          </div>
+        </section>
       </main>
 
-      <footer className="mt-12 border-t border-zinc-900 bg-zinc-950 py-8">
-        <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-4 px-4 text-xs text-zinc-500 sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-amber-500" />
-            <span>
-              ACHARYA CRAFT — Self-Branded 3D-Printed &amp; Cast Collectibles
+      {/* E-COMMERCE FOOTER */}
+      <footer className="bg-light-surface-container border-t border-light-outline-variant py-10">
+        <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div>
+            <span className="font-headline text-base font-semibold text-light-on-surface block">
+              Acharya Craft — acharyacraft.com
             </span>
+            <p className="font-body text-[13px] text-light-on-surface-variant mt-1">
+              Precision 3D-printed and cast collectibles handcrafted in India.
+              Resin Cast · 8K Resin Print · Sterling Silver 925 · Cast Iron.
+            </p>
           </div>
-          <span>Resin Cast · 8K Resin Print · Sterling Silver · Cast Iron</span>
+          <div className="flex flex-wrap items-center gap-5 font-label text-xs font-semibold text-light-on-surface-variant">
+            <a href="#catalog" className="hover:text-light-primary">
+              Catalog
+            </a>
+            <Link href="/track" className="hover:text-light-primary">
+              Track Order
+            </Link>
+            <Link href="/support" className="hover:text-light-primary">
+              Help &amp; Support
+            </Link>
+            <Link href="/admin" className="hover:text-light-primary">
+              Admin
+            </Link>
+            <Link href="/admin/db" className="hover:text-light-primary">
+              DB Inspector
+            </Link>
+          </div>
         </div>
       </footer>
 
@@ -820,7 +1634,7 @@ export function StorefrontClient() {
         }}
       />
 
-      {/* Amazon-style Step-by-Step Checkout (Auth Gate -> Address -> Payment -> Review) */}
+      {/* Amazon-style Step-by-Step Checkout */}
       <CheckoutModal
         key={`checkout-${authUser?.id ?? "guest"}`}
         isOpen={isCheckoutOpen}
@@ -838,6 +1652,7 @@ export function StorefrontClient() {
           setCartItems([]);
         }}
       />
+
       {/* DPDP Consent Preferences Banner */}
       <ConsentBanner onConsentSaved={() => {}} />
     </div>
