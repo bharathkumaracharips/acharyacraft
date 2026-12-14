@@ -211,6 +211,16 @@ export function ProductDetailClient() {
 
     Promise.all([
       fetch(`/api/products/${encodeURIComponent(slug)}`).then(async (resp) => {
+        const isJson = resp.headers
+          .get("content-type")
+          ?.includes("application/json");
+        if (!isJson) {
+          throw new Error(
+            resp.ok
+              ? "Invalid response from catalog API"
+              : `Catalog API unavailable (${resp.status})`,
+          );
+        }
         const json = (await resp.json()) as ProductDetailPayload & {
           error?: string;
         };
@@ -252,9 +262,31 @@ export function ProductDetailClient() {
         });
       })
       .catch((err) => {
-        if (!ignore) {
-          setError(err instanceof Error ? err.message : "Failed to load");
+        if (ignore) return;
+        const fallbackProduct = COLLECTIBLES.find((c) => c.slug === slug);
+        if (fallbackProduct) {
+          const similar = COLLECTIBLES.filter(
+            (c) => c.slug !== slug && c.category === fallbackProduct.category,
+          )
+            .slice(0, 4)
+            .map((p) => ({ product: p }));
+          setData({
+            requestId: "offline-fallback",
+            product: fallbackProduct,
+            disclosures: {
+              hsnCode: "97039090",
+              countryOfOrigin: "India",
+              warrantyTerms: "12-month foundry finish & structural warranty",
+              returnPolicyTerms: "7-day damage-protected replacement",
+              prior30DayLowestInr: fallbackProduct.basePriceInr,
+              stockCount: 12,
+            },
+            similarProducts: similar,
+          });
+          setError("");
+          return;
         }
+        setError(err instanceof Error ? err.message : "Failed to load");
       });
 
     return () => {
