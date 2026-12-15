@@ -5,9 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
+  ArrowLeft,
   Box,
   Brush,
   CheckCircle2,
+  ChevronDown,
   CreditCard,
   Factory,
   Heart,
@@ -460,7 +462,30 @@ export function ProductDetailClient() {
     >
       {/* Shared Top Navigation */}
       <header className="sticky top-0 z-40 bg-light-surface/95 backdrop-blur-md border-b border-light-outline-variant">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
+        {/* Mobile Contextual Header */}
+        <div className="md:hidden px-4 h-16 flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface shrink-0"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span className="font-label text-xs font-semibold">Back</span>
+          </Link>
+          <span className="font-headline text-sm font-semibold text-light-on-surface truncate">
+            {data.product.name}
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsCartOpen(true)}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-xs font-semibold shrink-0"
+          >
+            <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Bag ({bagCount})</span>
+          </button>
+        </div>
+
+        {/* Desktop Navigation */}
+        <div className="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 h-20 items-center justify-between gap-4">
           <Link
             href="/"
             className="flex items-center gap-2.5 group shrink-0 focus-visible:outline-2 focus-visible:outline-light-primary rounded"
@@ -538,7 +563,258 @@ export function ProductDetailClient() {
         </div>
       </header>
 
-      <main className="flex-1">
+      {/* DEDICATED MOBILE PRODUCT DETAIL (Stitch Mobile) */}
+      <main className="md:hidden px-4 py-4 flex flex-col gap-5">
+        {/* 3D PBR Viewport Card */}
+        <div className="rounded-xl bg-dark-surface-container-low text-dark-on-surface border border-dark-outline-variant p-3 flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[11px] font-bold text-dark-primary">
+              3D PBR VIEWPORT
+            </span>
+            <Link
+              href={`/products/${data.product.slug}/gallery`}
+              className="px-3 py-1 rounded-full bg-dark-surface-container-high border border-dark-outline-variant font-mono text-[11px] font-bold text-dark-on-surface"
+            >
+              Open 3D / AR
+            </Link>
+          </div>
+          <Link
+            href={`/products/${data.product.slug}/gallery`}
+            className="relative h-64 rounded-lg bg-dark-surface-container-lowest flex items-center justify-center overflow-hidden"
+          >
+            <Image
+              src={
+                data.product.imageUrl ??
+                "/images/products/vighnaharta-ganesha.jpg"
+              }
+              alt={data.product.name}
+              fill
+              sizes="100vw"
+              className={`object-contain p-3 transition-all duration-300 ${PBR_CLASS_MAP[materialId]}`}
+            />
+          </Link>
+          <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-dark-surface-container border border-dark-outline-variant">
+            <span className="font-mono text-[11px] font-bold text-dark-on-surface truncate">
+              {material.name}
+            </span>
+            <span className="font-mono text-[11px] text-dark-on-surface-variant shrink-0">
+              {scale.ratio} • {weightGrams.toLocaleString("en-IN")} g
+            </span>
+          </div>
+        </div>
+
+        {/* Title & Price */}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-bold text-light-primary uppercase truncate">
+              {data.product.category} • {data.product.sku}
+            </span>
+            <span className="font-label text-xs font-semibold text-light-on-surface shrink-0">
+              {avgRating.toFixed(1)} ★ ({totalReviews})
+            </span>
+          </div>
+          <h1 className="font-headline text-[28px] leading-[34px] font-bold text-light-on-surface">
+            {data.product.name}
+          </h1>
+          <div className="p-3 rounded-lg bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-2">
+            <div>
+              <span className="font-headline text-[26px] leading-none font-semibold text-light-on-surface tabular-nums block">
+                {formatInr(unitPriceInr)}
+              </span>
+              <span className="font-body text-xs text-light-on-surface-variant mt-1 block">
+                Incl. GST • 30d low{" "}
+                {formatInr(data.disclosures.prior30DayLowestInr)}
+              </span>
+            </div>
+            <span className="font-mono text-[11px] font-bold text-success shrink-0">
+              Ships in {material.leadTime}
+            </span>
+          </div>
+        </div>
+
+        {/* Scale & Material Finish (Compact Industrial Chips) */}
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between">
+              <span className="font-label text-[11px] font-semibold uppercase tracking-wider text-light-on-surface-variant">
+                Scale
+              </span>
+              <span className="font-mono text-[10px] text-light-on-surface-variant">
+                {scale.label} • {scale.ratio}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {SCALE_OPTIONS.map((sc) => {
+                const active = sc.id === scaleId;
+                const shortInches = sc.ratio.split(" ")[0] + " in";
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => setScaleId(sc.id)}
+                    className={`py-1.5 px-2 rounded-lg text-center transition-colors ${
+                      active
+                        ? "bg-light-primary text-light-on-primary"
+                        : "bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface"
+                    }`}
+                  >
+                    <span className="font-mono text-[11px] font-bold block">
+                      {shortInches}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between">
+              <span className="font-label text-[11px] font-semibold uppercase tracking-wider text-light-on-surface-variant">
+                Material Finish
+              </span>
+              <span className="font-mono text-[10px] text-light-primary font-bold">
+                {material.name}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {MATERIALS.map((mat) => {
+                const active = mat.id === materialId;
+                return (
+                  <button
+                    key={mat.id}
+                    type="button"
+                    onClick={() => setMaterialId(mat.id)}
+                    className={`px-2.5 py-1.5 rounded-full font-label text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                      active
+                        ? "bg-light-primary text-light-on-primary"
+                        : "bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface"
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0"
+                      style={{ backgroundColor: mat.swatchHex }}
+                    />
+                    <span>{mat.shortName}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Delivery Address & COD (Clean Styled Select) */}
+        <div className="p-2.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <label
+              htmlFor="mobile-address-select"
+              className="font-label text-[11px] font-semibold uppercase tracking-wider text-light-on-surface-variant"
+            >
+              Deliver To
+            </label>
+            <Link
+              href="/addresses/new"
+              className="font-label text-[11px] font-semibold text-light-primary"
+            >
+              + New Address
+            </Link>
+          </div>
+          <div className="relative">
+            <select
+              id="mobile-address-select"
+              value={selectedAddressKey}
+              onChange={(e) => setSelectedAddressKey(e.target.value)}
+              className="w-full appearance-none pl-3 pr-8 py-2 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant font-body text-xs text-light-on-surface focus:outline-none focus:border-light-primary"
+            >
+              {savedAddresses.map((addr) => (
+                <option key={addr.id} value={addr.pincode}>
+                  {addr.label} — {addr.city} {addr.pincode}
+                </option>
+              ))}
+              {PRESET_ADDRESSES.map((p) => (
+                <option key={p.id} value={p.pincode}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="h-4 w-4 text-light-on-surface-variant pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="flex items-center justify-between text-[11px] pt-0.5">
+            <span
+              className={`font-label font-semibold ${
+                isSilver ? "text-light-on-surface-variant" : "text-success"
+              }`}
+            >
+              {isSilver ? "Prepaid UPI / Card Only" : "COD & UPI Available"}
+            </span>
+            <span className="text-light-on-surface-variant font-mono">
+              {serviceability?.estimatedDays
+                ? `ETA ${serviceability.estimatedDays} days`
+                : `Ships in ${material.leadTime}`}
+            </span>
+          </div>
+        </div>
+
+        {/* Primary Buy Actions: Add to Bag + Buy Now */}
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleAddToBag}
+              className="py-2.5 px-3 rounded-full border border-light-primary bg-light-surface-container-lowest text-light-primary font-label text-xs font-semibold text-center"
+            >
+              Add to Bag
+            </button>
+            <button
+              type="button"
+              onClick={handleBuyNow}
+              className="py-2.5 px-3 rounded-full bg-light-primary text-light-on-primary font-label text-xs font-semibold text-center"
+            >
+              Buy Now • {formatInr(unitPriceInr)}
+            </button>
+          </div>
+          <Link
+            href={`/studio?product=${data.product.slug}`}
+            className="w-full py-2 rounded-full bg-light-surface-container-low border border-light-outline-variant text-center font-label text-[11px] font-semibold text-light-on-surface"
+          >
+            Remix in AI Studio
+          </Link>
+        </div>
+
+        {/* Collector Reviews */}
+        <section className="pt-4 border-t border-light-outline-variant flex flex-col gap-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-headline text-lg font-semibold text-light-on-surface">
+              Collector Reviews
+            </h2>
+            <span className="font-mono text-[11px] font-bold text-light-primary">
+              {avgRating.toFixed(1)} ★ ({totalReviews})
+            </span>
+          </div>
+          {(reviewsData?.reviews ?? []).slice(0, 2).map((rev) => (
+            <article
+              key={rev.id}
+              className="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-3 flex flex-col gap-1"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-title text-sm font-semibold text-light-on-surface">
+                  {rev.authorName}
+                </span>
+                <span className="font-mono text-[11px] text-light-on-surface-variant">
+                  {rev.rating.toFixed(1)} ★
+                </span>
+              </div>
+              <p className="font-body text-xs text-light-on-surface-variant">
+                {rev.comment}
+              </p>
+            </article>
+          ))}
+        </section>
+      </main>
+
+      <main className="hidden md:block flex-1">
         {/* Breadcrumb */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
           <nav

@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
   ArrowRight,
   Box,
   Brush,
@@ -142,6 +143,9 @@ export function TrackOrderClient() {
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [buyAgainDone, setBuyAgainDone] = useState(false);
   const [helpFeedback, setHelpFeedback] = useState("");
+  const [mobileTrackingOpen, setMobileTrackingOpen] = useState(() =>
+    Boolean(initialOrder),
+  );
 
   const authUser = isHydrated
     ? readStorage<AuthUser | null>("ac_user", null)
@@ -200,6 +204,7 @@ export function TrackOrderClient() {
         return [mapped, ...filtered];
       });
       setSelectedOrderNumber(mapped.orderNumber);
+      setMobileTrackingOpen(true);
     } catch (err) {
       setLookupError(
         err instanceof Error ? err.message : "Unable to locate order.",
@@ -362,7 +367,9 @@ export function TrackOrderClient() {
 
       <main className="flex-1">
         {/* Page Header & Order Search + Public Lookup */}
-        <section className="bg-light-surface-container-low border-b border-light-outline-variant py-6">
+        <section
+          className={`${mobileTrackingOpen ? "hidden lg:block" : ""} bg-light-surface-container-low border-b border-light-outline-variant py-6`}
+        >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col gap-4">
             <nav
               aria-label="Breadcrumb"
@@ -513,7 +520,7 @@ export function TrackOrderClient() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               {/* LEFT 5 COLS: All User Orders List */}
               <div
-                className="lg:col-span-5 flex flex-col gap-2.5"
+                className={`${mobileTrackingOpen ? "hidden lg:flex" : "flex"} lg:col-span-5 flex-col gap-2.5`}
                 aria-label="All User Orders"
               >
                 <div className="flex items-center justify-between px-1">
@@ -537,6 +544,8 @@ export function TrackOrderClient() {
                         onClick={() => {
                           setSelectedOrderNumber(ord.orderNumber);
                           setHelpFeedback("");
+                          setMobileTrackingOpen(true);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
                         }}
                         className={`w-full text-left rounded-xl bg-light-surface-container-lowest p-4 flex items-start gap-4 transition-colors ${
                           active
@@ -591,7 +600,23 @@ export function TrackOrderClient() {
 
               {/* RIGHT 7 COLS: Selected Order Details */}
               {selectedOrder && (
-                <div className="lg:col-span-7 flex flex-col gap-6">
+                <div
+                  className={`${mobileTrackingOpen ? "flex" : "hidden lg:flex"} lg:col-span-7 flex-col gap-4 sm:gap-6`}
+                >
+                  {/* Mobile Back to Orders Bar */}
+                  <div className="lg:hidden flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMobileTrackingOpen(false)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-xs font-semibold text-light-on-surface"
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      <span>Back to Orders</span>
+                    </button>
+                    <span className="font-mono text-[11px] font-bold text-light-primary tabular-nums">
+                      #{selectedOrder.orderNumber}
+                    </span>
+                  </div>
                   {/* Order Header + Product Image & Actions */}
                   <div className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-6 flex flex-col gap-4">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-light-outline-variant">

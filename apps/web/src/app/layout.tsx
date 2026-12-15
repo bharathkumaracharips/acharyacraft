@@ -34,9 +34,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${commissioner.variable} ${spaceMono.variable} scroll-smooth h-full antialiased`}
+      className={`${spaceGrotesk.variable} ${commissioner.variable} ${spaceMono.variable} scroll-smooth h-full antialiased overflow-x-clip`}
     >
-      <body className="min-h-full flex flex-col bg-light-surface text-light-on-surface font-body selection:bg-light-surface-variant selection:text-light-on-surface">
+      <body className="min-h-full flex flex-col overflow-x-clip bg-light-surface text-light-on-surface font-body selection:bg-light-surface-variant selection:text-light-on-surface">
         {children}
       </body>
     </html>

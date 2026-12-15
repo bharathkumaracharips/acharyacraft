@@ -495,6 +495,181 @@ export function ProductsCatalogClient() {
 
   return (
     <div className="min-h-screen flex flex-col bg-light-surface text-light-on-surface font-body">
+      {/* DEDICATED MOBILE EXPLORE / ALL PRODUCTS VIEW (Stitch Mobile) */}
+      <div className="md:hidden flex-1 flex flex-col">
+        <header className="sticky top-0 z-40 bg-light-surface border-b border-light-outline-variant">
+          <div className="px-4 h-16 flex items-center justify-between gap-2">
+            <Link href="/" className="flex items-center gap-2 min-w-0">
+              <span className="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center font-headline text-base font-bold shrink-0">
+                A
+              </span>
+              <span className="font-headline text-base font-semibold text-light-on-surface truncate">
+                All Sculptures
+              </span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-xs font-semibold shrink-0"
+            >
+              <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                Bag (
+                <span className="tabular-nums">
+                  {isHydrated ? totalBagCount : 0}
+                </span>
+                )
+              </span>
+            </button>
+          </div>
+        </header>
+
+        <main className="px-4 py-4 flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <h1 className="font-headline text-[28px] leading-[34px] font-bold text-light-on-surface">
+              All Collectibles &amp; Idols
+            </h1>
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className="h-4 w-4 text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search Ganpati, Shiva, Ronin..."
+                  aria-label="Search sculptures on mobile"
+                  className="w-full pl-9 pr-3 py-2 rounded-full bg-light-surface-container-low border border-light-outline-variant text-xs text-light-on-surface focus:outline-none focus:border-light-primary"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen((v) => !v)}
+                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-light-surface-container-lowest border border-light-outline-variant font-label text-xs font-semibold text-light-on-surface shrink-0"
+              >
+                <SlidersHorizontal
+                  className="h-3.5 w-3.5 text-light-primary"
+                  aria-hidden="true"
+                />
+                <span>Filter</span>
+              </button>
+            </div>
+          </div>
+
+          {mobileFiltersOpen && (
+            <div className="rounded-lg bg-light-surface-container-low border border-light-outline-variant p-3 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <span className="font-headline text-sm font-semibold text-light-on-surface">
+                  Category
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory("All");
+                    setSearchQuery("");
+                  }}
+                  className="font-label text-xs font-semibold text-light-primary"
+                >
+                  Reset
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    "All",
+                    "Idols & Sacred",
+                    "Home Decor",
+                    "Anime & Manga",
+                    "Movie & Pop Culture",
+                  ] as const
+                ).map((cat) => {
+                  const active = selectedCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`px-3 py-1.5 rounded-full font-label text-xs font-semibold ${
+                        active
+                          ? "bg-light-primary text-light-on-primary"
+                          : "bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between">
+            <span className="font-body text-xs text-light-on-surface-variant">
+              Showing {filteredProducts.length} sculptures
+            </span>
+            <span className="font-mono text-[11px] font-bold text-light-on-surface-variant">
+              30d Price Guarantee
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 items-stretch">
+            {filteredProducts.map((p) => {
+              const price = calculateConfiguredPrice(
+                p,
+                activeMaterial,
+                scales.find((s) => s.id === DEFAULT_SCALE_ID) ?? scales[0],
+              );
+              return (
+                <article
+                  key={p.id}
+                  className="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-2.5 flex flex-col justify-between gap-2"
+                >
+                  <div className="flex flex-col gap-1.5">
+                    <Link
+                      href={`/products/${p.slug}`}
+                      className="relative block h-32 rounded-sm overflow-hidden bg-light-surface-container"
+                    >
+                      <Image
+                        src={
+                          p.imageUrl ??
+                          "/images/products/vighnaharta-ganesha.jpg"
+                        }
+                        alt={p.name}
+                        fill
+                        sizes="45vw"
+                        className="object-cover"
+                      />
+                    </Link>
+                    <span className="font-mono text-[10px] font-bold text-light-primary uppercase truncate">
+                      {p.category}
+                    </span>
+                    <h2 className="font-title text-sm font-semibold text-light-on-surface leading-tight line-clamp-2">
+                      {p.name}
+                    </h2>
+                  </div>
+                  <div className="flex items-center justify-between pt-1.5 border-t border-light-outline-variant gap-1">
+                    <span className="font-headline text-sm font-bold text-light-on-surface tabular-nums">
+                      {formatInr(price)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => addToBag(p, activeMaterial.id)}
+                      className="px-2.5 py-1 rounded-full bg-light-primary text-light-on-primary font-label text-xs font-semibold shrink-0"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </main>
+      </div>
+
+      {/* DESKTOP CATALOG VIEW (md+) */}
+      <div className="hidden md:flex flex-col flex-1">
       {/* Sticky E-Commerce Header */}
       <header className="sticky top-0 z-40 bg-light-surface/95 backdrop-blur-md border-b border-light-outline-variant">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
@@ -623,8 +798,8 @@ export function ProductsCatalogClient() {
               </div>
 
               {/* Catalog Search + Sort Controls */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                <div className="relative min-w-64">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
+                <div className="relative w-full sm:w-auto sm:min-w-64">
                   <Search
                     className="h-4 w-4 text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
@@ -1053,6 +1228,7 @@ export function ProductsCatalogClient() {
           </div>
         </div>
       </footer>
+      </div>
 
       {/* 3D Material Studio Modal */}
       {studioTarget && (

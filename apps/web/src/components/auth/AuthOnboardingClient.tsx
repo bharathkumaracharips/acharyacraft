@@ -150,7 +150,7 @@ export function AuthOnboardingClient() {
         aria-hidden="true"
       >
         <svg
-          className="w-[760px] h-[760px] text-light-outline-variant opacity-40"
+          className="w-[460px] h-[460px] sm:w-[760px] sm:h-[760px] text-light-outline-variant opacity-40"
           viewBox="0 0 600 600"
           fill="none"
         >

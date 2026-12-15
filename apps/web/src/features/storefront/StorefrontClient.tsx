@@ -33,6 +33,7 @@ import {
   type LifecycleSceneSpec,
 } from "@/components/storefront/LifecycleThreeStage";
 import { WatchlistDrawer } from "@/components/storefront/WatchlistDrawer";
+import { MobileStorefrontShell } from "@/components/storefront/MobileStorefrontShell";
 import { ProfileDrawer } from "@/components/storefront/ProfileDrawer";
 import { ConsentBanner } from "@/components/compliance/ConsentBanner";
 import { CartDrawer } from "@/components/studio/CartDrawer";
@@ -612,19 +613,35 @@ export function StorefrontClient() {
       id="top"
       className="min-h-screen bg-light-surface text-light-on-surface font-body"
     >
-      <StoreHeader
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        watchlistCount={isHydrated ? watchlist.length : 0}
-        cartCount={isHydrated ? totalBagCount : 0}
-        user={isHydrated ? authUser : null}
+      {/* Dedicated Zero-Vertical-Scroll Mobile App Shell (< md) */}
+      <MobileStorefrontShell
+        products={products}
+        materials={MATERIALS}
+        selectedMaterialId={selectedMaterialId}
+        onSelectMaterial={handleSelectMaterial}
         onOpenWatchlist={() => setIsWatchlistOpen(true)}
         onOpenCart={() => setIsCartOpen(true)}
         onOpenProfile={() => setIsProfileOpen(true)}
-        onSelectCategory={(cat) => setSelectedCategory(cat as CategoryId)}
+        watchlistCount={isHydrated ? watchlist.length : 0}
+        cartCount={isHydrated ? totalBagCount : 0}
+        user={isHydrated ? authUser : null}
       />
 
-      <main className="w-full overflow-x-clip">
+      {/* Desktop Storefront (md+) */}
+      <div className="hidden md:block">
+        <StoreHeader
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          watchlistCount={isHydrated ? watchlist.length : 0}
+          cartCount={isHydrated ? totalBagCount : 0}
+          user={isHydrated ? authUser : null}
+          onOpenWatchlist={() => setIsWatchlistOpen(true)}
+          onOpenCart={() => setIsCartOpen(true)}
+          onOpenProfile={() => setIsProfileOpen(true)}
+          onSelectCategory={(cat) => setSelectedCategory(cat as CategoryId)}
+        />
+
+        <main className="w-full overflow-x-clip">
         {/* HERO + SHOPPABLE 3D MATERIAL CUSTOMIZER */}
         <section
           id="studio"
@@ -1532,6 +1549,7 @@ export function StorefrontClient() {
           </div>
         </div>
       </footer>
+      </div>
 
       {/* 3D Material Studio Modal */}
       {studioTarget && (

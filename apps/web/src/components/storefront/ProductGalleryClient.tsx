@@ -319,9 +319,9 @@ export function ProductGalleryClient() {
       </header>
 
       {/* MAIN 2D IMAGE GALLERY */}
-      <main className="min-h-[calc(100dvh-4rem)] max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col justify-center gap-4">
-        <div className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-4 lg:p-6 flex flex-col gap-4">
-          <div className="relative rounded-lg bg-light-surface-container-low overflow-hidden flex items-center justify-center h-[clamp(20rem,55dvh,34rem)]">
+      <main className="h-[calc(100dvh-4rem)] sm:h-auto sm:min-h-[calc(100dvh-4rem)] overflow-hidden sm:overflow-visible max-w-6xl mx-auto px-3 sm:px-6 py-3 sm:py-6 flex flex-col justify-between sm:justify-center gap-3 sm:gap-4">
+        <div className="flex-1 min-h-0 sm:flex-initial rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-3 sm:p-4 lg:p-6 flex flex-col gap-3 sm:gap-4">
+          <div className="relative flex-1 min-h-0 sm:flex-initial rounded-lg bg-light-surface-container-low overflow-hidden flex items-center justify-center sm:h-[clamp(20rem,55dvh,34rem)]">
             <Image
               src={imgSrc}
               alt={`${product.name} — ${activePhoto.label}`}
@@ -346,7 +346,7 @@ export function ProductGalleryClient() {
 
         {/* Bottom Horizontal 2D Thumbnail Strip */}
         <div
-          className="grid grid-cols-2 sm:grid-cols-5 gap-2.5"
+          className="shrink-0 flex overflow-x-auto sm:grid sm:grid-cols-5 gap-2 sm:gap-2.5 pb-1 sm:pb-0"
           aria-label="2D Product Images"
         >
           {photos.map((photo, idx) => {
@@ -356,13 +356,13 @@ export function ProductGalleryClient() {
                 key={photo.label}
                 type="button"
                 onClick={() => setActiveIndex(idx)}
-                className={`rounded-lg bg-light-surface-container-lowest p-2 text-left transition-colors ${
+                className={`shrink-0 w-24 sm:w-auto rounded-lg bg-light-surface-container-lowest p-1.5 sm:p-2 text-left transition-colors ${
                   active
                     ? "border-2 border-light-primary"
                     : "border border-light-outline-variant hover:border-light-primary"
                 }`}
               >
-                <div className="relative w-full h-24 rounded-sm overflow-hidden bg-light-surface-container">
+                <div className="relative w-full h-16 sm:h-24 rounded-sm overflow-hidden bg-light-surface-container">
                   <Image
                     src={imgSrc}
                     alt={photo.label}
@@ -615,7 +615,7 @@ export function ProductGalleryClient() {
             </div>
 
             {/* Mobile Fallback Bar (< sm) */}
-            <div className="sm:hidden absolute inset-x-3 bottom-20 z-20 flex flex-col gap-2">
+            <div className="sm:hidden absolute inset-x-3 bottom-40 z-20 flex flex-col gap-2">
               <div className="flex gap-1.5 overflow-x-auto pb-1">
                 {MATERIALS.map((m, idx) => (
                   <button
@@ -651,7 +651,7 @@ export function ProductGalleryClient() {
             </div>
 
             {/* Bottom-Right Live Spec, Price & Add to Bag Card */}
-            <div className="absolute right-4 bottom-4 z-20 rounded-2xl bg-dark-surface-container-low/90 backdrop-blur-md border border-dark-outline-variant p-4 flex flex-col gap-3 min-w-64 shadow-2xl">
+            <div className="absolute inset-x-3 bottom-3 sm:inset-x-auto sm:right-4 sm:bottom-4 z-20 rounded-2xl bg-dark-surface-container-low/90 backdrop-blur-md border border-dark-outline-variant p-3 sm:p-4 flex flex-col gap-2.5 sm:gap-3 sm:min-w-64 shadow-2xl">
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <span className="font-mono text-[10px] font-bold text-dark-on-surface-variant block">

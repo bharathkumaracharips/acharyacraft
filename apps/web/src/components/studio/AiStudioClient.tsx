@@ -353,11 +353,69 @@ Prompt: ${prompt.trim()}`;
           </div>
         </section>
 
+        {/* Mobile Collapsible Sources & Main Model Panel (< lg) */}
+        <section className="lg:hidden px-4 py-3 border-b border-light-outline-variant bg-light-surface-container-low/50">
+          <details className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden">
+            <summary className="p-3 flex items-center justify-between gap-2 cursor-pointer list-none">
+              <div className="flex items-center gap-2 min-w-0">
+                <BookmarkPlus
+                  className="h-4 w-4 text-light-primary shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="font-headline text-sm font-semibold text-light-on-surface truncate">
+                  Sources &amp; Main Model
+                </span>
+              </div>
+              <span className="font-mono text-[11px] font-bold text-light-primary shrink-0">
+                {mainRefActive ? "MAIN + " : ""}
+                {sources.filter((s) => s.checked).length}
+              </span>
+            </summary>
+            <div className="p-3 border-t border-light-outline-variant flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] font-bold text-light-primary">
+                  MAIN MODEL REFERENCE
+                </span>
+                <label className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={mainRefActive}
+                    onChange={(e) => setMainRefActive(e.target.checked)}
+                    className="w-4 h-4 rounded border-light-outline accent-light-primary"
+                  />
+                  <span className="font-label text-xs font-semibold">
+                    Active
+                  </span>
+                </label>
+              </div>
+              <select
+                aria-label="Select main product reference on mobile"
+                value={selectedModelId}
+                onChange={(e) => setSelectedModelId(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-light-surface-container-low border border-light-outline-variant font-label text-xs font-semibold text-light-on-surface"
+              >
+                {COLLECTIBLES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.category})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setAddSourceOpen(true)}
+                className="w-full py-2 rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-xs font-semibold text-light-primary"
+              >
+                + Add Reference Image ({sources.length})
+              </button>
+            </div>
+          </details>
+        </section>
+
         {/* Main 12-Column Studio Workspace */}
-        <section className="py-6">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* LEFT COLUMN (4 cols): NotebookLM-style Sources Panel */}
-            <aside className="lg:col-span-4 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex flex-col">
+        <section className="py-4 sm:py-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            {/* LEFT COLUMN (4 cols): Desktop NotebookLM-style Sources Panel */}
+            <aside className="hidden lg:flex lg:col-span-4 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex-col">
               <div className="p-4 border-b border-light-outline-variant flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <BookmarkPlus
@@ -498,7 +556,7 @@ Prompt: ${prompt.trim()}`;
             </aside>
 
             {/* RIGHT COLUMN (8 cols): Generated Concepts ON TOP, Prompt Composer BELOW */}
-            <div className="lg:col-span-8 flex flex-col gap-6">
+            <div className="order-1 lg:order-2 lg:col-span-8 flex flex-col gap-6">
               {/* 1. TOP: Generated Concepts Stage */}
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-2">
